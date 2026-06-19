@@ -1,6 +1,7 @@
-import 'dart:io';
+import 'package:universal_io/io.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -77,6 +78,7 @@ class _SecretaryExternalArchivePageState extends State<SecretaryExternalArchiveP
       type: FileType.custom,
       allowedExtensions: ['pdf', 'doc', 'docx', 'jpg', 'png'],
       allowMultiple: false,
+      withData: true,
     );
 
     if (result != null && result.files.isNotEmpty) {
@@ -138,7 +140,7 @@ class _SecretaryExternalArchivePageState extends State<SecretaryExternalArchiveP
 
     try {
       // 1. رفع الملف
-      final fileUrl = await _templateService.uploadFile(_selectedFile!, 'communications/external_archives');
+      final fileUrl = await _templateService.uploadFile(_selectedFile!, 'communications/attachments/external_archives');
       if (fileUrl == null) {
         throw 'فشل في رفع الوثيقة المرفقة.';
       }
@@ -188,7 +190,8 @@ class _SecretaryExternalArchivePageState extends State<SecretaryExternalArchiveP
         'current_rcv_id': _selectedTargetId, // يتوجه للعميد/المسؤول
         'current_dept_id': _selectedTargetDeptId,
         'receiver_archive_folder_id': receiverFolderId,
-        'generated_docx_url': fileUrl,
+        'archive_folder_ids': [receiverFolderId],
+        'generated_pdf_url': fileUrl,
         'status': 'archived', // مؤرشفة مسبقاً من السكرتير
         'is_read_by_dean': false,
         'archived_at': FieldValue.serverTimestamp(),
@@ -405,19 +408,42 @@ class _SecretaryExternalArchivePageState extends State<SecretaryExternalArchiveP
 
   Widget _buildViewerContent(String extension) {
     if (extension == 'pdf') {
-      return SfPdfViewer.file(
-        File(_selectedFile!.path!),
-        canShowScrollHead: true,
-        canShowScrollStatus: true,
-      );
+      if (kIsWeb) {
+        if (_selectedFile!.bytes == null) {
+           return const Center(child: Text('عذراً، لم يتم تحميل بيانات الملف. يرجى إغلاق الملف واختياره مرة أخرى.'));
+        }
+        return SfPdfViewer.memory(
+          _selectedFile!.bytes!,
+          canShowScrollHead: true,
+          canShowScrollStatus: true,
+        );
+      } else {
+        if (_selectedFile!.path == null) {
+           return const Center(child: Text('عذراً، مسار الملف غير متوفر. يرجى اختيار الملف مرة أخرى.'));
+        }
+        return SfPdfViewer.file(
+          File(_selectedFile!.path!),
+          canShowScrollHead: true,
+          canShowScrollStatus: true,
+        );
+      }
     } else if (extension == 'jpg' || extension == 'jpeg' || extension == 'png') {
       return InteractiveViewer(
         maxScale: 4.0,
         child: Center(
-          child: Image.file(
-            File(_selectedFile!.path!),
-            fit: BoxFit.contain,
-          ),
+          child: kIsWeb
+              ? (_selectedFile!.bytes != null 
+                  ? Image.memory(
+                      _selectedFile!.bytes!,
+                      fit: BoxFit.contain,
+                    )
+                  : const Text('بيانات الصورة غير متوفرة، يرجى اختيارها مجدداً'))
+              : (_selectedFile!.path != null
+                  ? Image.file(
+                      File(_selectedFile!.path!),
+                      fit: BoxFit.contain,
+                    )
+                  : const Text('مسار الصورة غير متوفر، يرجى اختيارها مجدداً')),
         ),
       );
     } else {

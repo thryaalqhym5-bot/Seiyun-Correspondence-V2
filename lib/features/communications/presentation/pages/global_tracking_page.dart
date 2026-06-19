@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../viewmodels/global_tracking_viewmodel.dart';
 
 class GlobalTrackingPage extends StatelessWidget {
-  const GlobalTrackingPage({Key? key}) : super(key: key);
+  const GlobalTrackingPage({super.key});
 
   @override
   Widget build(BuildContext context) {

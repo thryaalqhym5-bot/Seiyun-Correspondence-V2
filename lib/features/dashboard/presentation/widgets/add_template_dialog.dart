@@ -24,12 +24,12 @@ class _AddTemplateDialogState extends State<AddTemplateDialog> {
   bool isUploading = false;
 
   Future<void> pickDocxFile() async {
-    final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['docx']);
+    final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['docx'], withData: true);
     if (result != null) setState(() => selectedDocxFile = result.files.first);
   }
 
   Future<void> pickPdfFile() async {
-    final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+    final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: true);
     if (result != null) setState(() => selectedPdfFile = result.files.first);
   }
 

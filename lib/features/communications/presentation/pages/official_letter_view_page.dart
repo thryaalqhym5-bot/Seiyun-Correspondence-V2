@@ -45,8 +45,9 @@ class _OfficialLetterViewPageState extends State<OfficialLetterViewPage> {
       if (!mounted) return;
       
       String msg = 'تم اعتماد وأرشفة المخاطبة';
-      if (isCircular && isDraft) msg = 'تم اعتماد ونشر التعميم بنجاح';
-      else if (!isCircular && isDraft) msg = 'تم اعتماد المخاطبة وإرسالها للجهة المعنية';
+      if (isCircular && isDraft) {
+        msg = 'تم اعتماد ونشر التعميم بنجاح';
+      } else if (!isCircular && isDraft) msg = 'تم اعتماد المخاطبة وإرسالها للجهة المعنية';
       
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       Navigator.pop(context);

@@ -29,7 +29,7 @@ class _FolderCommunicationsPageState extends State<FolderCommunicationsPage> {
 
   /// جلب المراسلات من كلا الحقلين (sender + receiver) وتوحيد النتائج
   Stream<List<QueryDocumentSnapshot>> _getCommunicationsStream() {
-    // نبحث في الحقلين معاً لنضمن عدم فقدان أي مراسلة
+    // نبحث في الحقول القديمة والجديدة معاً
     final senderStream = _firestore
         .collection('communications')
         .where('sender_archive_folder_id', isEqualTo: widget.folderId)
@@ -40,32 +40,56 @@ class _FolderCommunicationsPageState extends State<FolderCommunicationsPage> {
         .where('receiver_archive_folder_id', isEqualTo: widget.folderId)
         .snapshots();
 
-    // نستخدم rxdart أو Filter.or، لكن لتجنب مشاكل الفهرسة، سندمج البثين يدوياً
+    final arrayStream = _firestore
+        .collection('communications')
+        .where('archive_folder_ids', arrayContains: widget.folderId)
+        .snapshots();
+
     final controller = StreamController<List<QueryDocumentSnapshot>>();
     
     List<QueryDocumentSnapshot> senderDocs = [];
     List<QueryDocumentSnapshot> receiverDocs = [];
+    List<QueryDocumentSnapshot> arrayDocs = [];
 
     void emitCombined() {
       final Map<String, QueryDocumentSnapshot> uniqueDocs = {};
-      for (final doc in senderDocs) uniqueDocs[doc.id] = doc;
-      for (final doc in receiverDocs) uniqueDocs[doc.id] = doc;
+      for (final doc in senderDocs) {
+        uniqueDocs[doc.id] = doc;
+      }
+      for (final doc in receiverDocs) {
+        uniqueDocs[doc.id] = doc;
+      }
+      for (final doc in arrayDocs) {
+        uniqueDocs[doc.id] = doc;
+      }
       controller.add(uniqueDocs.values.toList());
     }
 
     final sub1 = senderStream.listen((snap) {
       senderDocs = snap.docs;
       emitCombined();
+    }, onError: (e) {
+      if (!controller.isClosed) controller.addError(e);
     });
 
     final sub2 = receiverStream.listen((snap) {
       receiverDocs = snap.docs;
       emitCombined();
+    }, onError: (e) {
+      if (!controller.isClosed) controller.addError(e);
+    });
+
+    final sub3 = arrayStream.listen((snap) {
+      arrayDocs = snap.docs;
+      emitCombined();
+    }, onError: (e) {
+      if (!controller.isClosed) controller.addError(e);
     });
 
     controller.onCancel = () {
       sub1.cancel();
       sub2.cancel();
+      sub3.cancel();
     };
 
     return controller.stream;
@@ -74,7 +98,7 @@ class _FolderCommunicationsPageState extends State<FolderCommunicationsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent, // يعتمد على الـ Layout
+      backgroundColor: const Color(0xFF0A192F), // Dark blue background
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 32.0),
@@ -145,6 +169,9 @@ class _FolderCommunicationsPageState extends State<FolderCommunicationsPage> {
                 child: StreamBuilder<List<QueryDocumentSnapshot>>(
                   stream: _getCommunicationsStream(),
                   builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(child: Text('حدث خطأ أثناء تحميل البيانات: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
+                    }
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator(color: AppColors.primary));
                     }
@@ -440,7 +467,7 @@ class _MessagePreviewPanel extends StatelessWidget {
     final hasRef = rawRef.toString().isNotEmpty;
     final hasExtRef = extRef.toString().isNotEmpty;
     final isExternal = data['is_external'] == true;
-    final fileUrl = data['generated_docx_url'] ?? '';
+    final fileUrl = data['generated_pdf_url'] ?? '';
     final commId = data['comm_id'] ?? '';
     
     DateTime? date;
@@ -613,7 +640,7 @@ class _ExternalDocFullScreen extends StatelessWidget {
                     if (progress == null) return child;
                     return const Center(child: CircularProgressIndicator(color: AppColors.primary));
                   },
-                  errorBuilder: (_, __, ___) => const Center(
+                  errorBuilder: (_, _, _) => const Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

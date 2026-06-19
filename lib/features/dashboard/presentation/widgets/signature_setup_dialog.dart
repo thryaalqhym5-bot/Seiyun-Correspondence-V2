@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_signaturepad/signaturepad.dart';
 import 'package:image/image.dart' as img;
+import 'package:file_picker/file_picker.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class SignatureSetupDialog extends StatefulWidget {
@@ -61,11 +62,36 @@ class _SignatureSetupDialogState extends State<SignatureSetupDialog> {
           
           final cropped = img.copyCrop(decodedImage, x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1);
           finalBytes = Uint8List.fromList(img.encodePng(cropped));
+        } else {
+          throw 'لم يتم التعرف على التوقيع في الرسمة. يمكنك استخدام خيار "رفع صورة التوقيع" بدلاً من ذلك، خاصة إذا كنت تستخدم الويب.';
         }
       }
       
       if (mounted) {
         Navigator.pop(context, finalBytes);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.danger));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _handleUploadImage() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+
+      if (result != null && result.files.single.bytes != null) {
+        setState(() => _isSaving = true);
+        final bytes = result.files.single.bytes!;
+        if (mounted) {
+          Navigator.pop(context, bytes);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -87,8 +113,9 @@ class _SignatureSetupDialogState extends State<SignatureSetupDialog> {
         child: Column(
           children: [
             const Text(
-              'قم برسم توقيعك المعتمد داخل المربع الأبيض أدناه. سيتم استخدام هذا التوقيع في جميع المراسلات الصادرة منك.',
+              'قم برسم توقيعك المعتمد داخل المربع الأبيض أدناه، أو قم برفع صورة جاهزة لتوقيعك بخلفية شفافة (PNG) لضمان أفضل جودة.',
               style: TextStyle(color: Colors.white70, fontSize: 13),
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             Expanded(
@@ -114,20 +141,30 @@ class _SignatureSetupDialogState extends State<SignatureSetupDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _isSaving ? null : _handleClear,
-          child: const Text('مسح وإعادة الرسم', style: TextStyle(color: Colors.orangeAccent)),
-        ),
-        TextButton(
-          onPressed: _isSaving ? null : () => Navigator.pop(context),
-          child: const Text('إلغاء', style: TextStyle(color: AppColors.textSecondary)),
-        ),
-        ElevatedButton(
-          onPressed: _isSaving ? null : _handleSave,
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-          child: _isSaving 
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Text('اعتماد وحفظ', style: TextStyle(color: Colors.white)),
+        Row(
+          children: [
+            TextButton.icon(
+              onPressed: _isSaving ? null : _handleUploadImage,
+              icon: const Icon(Icons.upload_file, color: Colors.blueAccent),
+              label: const Text('رفع صورة للتوقيع', style: TextStyle(color: Colors.blueAccent)),
+            ),
+            const Spacer(),
+            TextButton(
+              onPressed: _isSaving ? null : _handleClear,
+              child: const Text('مسح وإعادة الرسم', style: TextStyle(color: Colors.orangeAccent)),
+            ),
+            TextButton(
+              onPressed: _isSaving ? null : () => Navigator.pop(context),
+              child: const Text('إلغاء', style: TextStyle(color: AppColors.textSecondary)),
+            ),
+            ElevatedButton(
+              onPressed: _isSaving ? null : _handleSave,
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              child: _isSaving 
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('اعتماد الرسمة', style: TextStyle(color: Colors.white)),
+            ),
+          ],
         ),
       ],
     );

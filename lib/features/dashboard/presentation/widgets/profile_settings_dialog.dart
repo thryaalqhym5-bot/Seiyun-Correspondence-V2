@@ -73,26 +73,26 @@ class _ProfileSettingsDialogState extends State<ProfileSettingsDialog> {
       final newHashed = sha256.convert(utf8.encode(newPin)).toString();
       
       final userAuth = FirebaseAuth.instance.currentUser;
-      print('DEBUG: userAuth is ${userAuth?.email}');
+      // print('DEBUG: userAuth is ${userAuth?.email}');
       if (userAuth != null && userAuth.email != null) {
         try {
-          print('DEBUG: Starting signInWithEmailAndPassword for reauth');
+          // print('DEBUG: Starting signInWithEmailAndPassword for reauth');
           // Use signInWithEmailAndPassword instead of reauthenticateWithCredential to bypass Windows bug
           await FirebaseAuth.instance.signInWithEmailAndPassword(email: userAuth.email!, password: oldPin).timeout(const Duration(seconds: 15));
           
-          print('DEBUG: Starting updatePassword');
+          // print('DEBUG: Starting updatePassword');
           await userAuth.updatePassword(newPin).timeout(const Duration(seconds: 15));
-          print('DEBUG: Finished updatePassword');
+          // print('DEBUG: Finished updatePassword');
         } catch (e) {
-          print('DEBUG: Exception in FirebaseAuth block: $e');
+          // print('DEBUG: Exception in FirebaseAuth block: $e');
           setState(() => _errorMessage = 'حدث خطأ: $e');
           return;
         }
       }
 
-      print('DEBUG: Starting doc.reference.update');
+      // print('DEBUG: Starting doc.reference.update');
       await doc.reference.update({'pin': newHashed}).timeout(const Duration(seconds: 10));
-      print('DEBUG: Finished doc.reference.update');
+      // print('DEBUG: Finished doc.reference.update');
 
       setState(() {
         _successMessage = 'تم تغيير الرمز السري بنجاح!';
@@ -125,7 +125,7 @@ class _ProfileSettingsDialogState extends State<ProfileSettingsDialog> {
       try {
         final uid = widget.currentUser.uid;
         if (uid == null) return;
-        final storageRef = FirebaseStorage.instance.ref().child('signatures/$uid.png');
+        final storageRef = FirebaseStorage.instance.ref().child('signatures/$uid/signature.png');
         await storageRef.putData(signatureBytes, SettableMetadata(contentType: 'image/png'));
         final url = await storageRef.getDownloadURL();
         
@@ -137,7 +137,8 @@ class _ProfileSettingsDialogState extends State<ProfileSettingsDialog> {
           _successMessage = 'تم تحديث واعتماد التوقيع الجديد بنجاح!';
         });
       } catch (e) {
-        setState(() => _errorMessage = 'حدث خطأ أثناء حفظ التوقيع');
+        debugPrint('Error saving signature: $e');
+        setState(() => _errorMessage = 'حدث خطأ أثناء حفظ التوقيع: $e');
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }

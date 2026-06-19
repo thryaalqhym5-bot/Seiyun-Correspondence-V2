@@ -37,7 +37,7 @@ class _CollegeMembersPageState extends State<CollegeMembersPage> {
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.surface,
         title: const Text('تأكيد الحذف', style: TextStyle(color: Colors.redAccent)),
-        content: Text('هل أنت متأكد من حذف حساب $userName نهائياً؟', style: const TextStyle(color: Colors.white)),
+        content: Text('هل أنت متأكد من حذف حساب $userName وجميع بياناته ومراسلاته نهائياً؟', style: const TextStyle(color: Colors.white)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء', style: TextStyle(color: Colors.white54))),
           ElevatedButton(
@@ -52,79 +52,13 @@ class _CollegeMembersPageState extends State<CollegeMembersPage> {
     if (confirm != true) return;
 
     try {
-      final batch = FirebaseFirestore.instance.batch();
-      // Since allowed_users uses docId=email but it could be generated, docId is passed from stream.
-      batch.delete(FirebaseFirestore.instance.collection('allowed_users').doc(docId));
-      
-      // Also delete from 'users' if we can find them by email
-      final usersSnap = await FirebaseFirestore.instance.collection('users').where('email', isEqualTo: userEmail).get();
-      for (var userDoc in usersSnap.docs) {
-        batch.delete(userDoc.reference);
-      }
-      
-      await batch.commit();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حذف المستخدم بنجاح')));
+      await UserService().deleteUser(userEmail);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حذف المستخدم وكل ما يتعلق به بنجاح')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ أثناء الحذف: $e')));
     }
   }
 
-  void _showEditEmailDialog(String docId, String currentEmail, String userName) {
-    final TextEditingController emailController = TextEditingController(text: currentEmail);
-    bool isLoading = false;
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: Text('تعديل إيميل $userName', style: const TextStyle(color: Colors.white)),
-            content: TextField(
-              controller: emailController,
-              style: const TextStyle(color: Colors.white),
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: 'الإيميل',
-                labelStyle: const TextStyle(color: Colors.white54),
-                filled: true,
-                fillColor: const Color(0xFF112240),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                onPressed: isLoading ? null : () async {
-                  setState(() => isLoading = true);
-                  final newEmail = emailController.text.trim();
-                  try {
-                    await FirebaseFirestore.instance.collection('allowed_users').doc(docId).update({
-                      'emails': newEmail.isNotEmpty ? [newEmail] : [],
-                    });
-                    if (mounted) {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ الإيميل بنجاح')));
-                    }
-                  } catch (e) {
-                    setState(() => isLoading = false);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e')));
-                    }
-                  }
-                },
-                child: isLoading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('حفظ', style: TextStyle(color: Colors.white)),
-              ),
-            ],
-          );
-        }
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {

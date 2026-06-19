@@ -12,6 +12,7 @@ class DelegationService {
     required DateTime startDate,
     required DateTime endDate,
     required String notes,
+    String scope = 'full', // 'full' or 'normal_only'
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception('المستخدم غير مسجل الدخول');
@@ -25,12 +26,31 @@ class DelegationService {
       throw Exception('المستخدم المفوض إليه غير موجود أو غير مفعل.');
     }
 
+    // منع السلاسل: هل المفوض إليه قام بتفويض شخص آخر؟
+    final outQuery = await _firestore.collection('delegations')
+        .where('delegator_id', isEqualTo: delegateeId)
+        .where('status', isEqualTo: 'active')
+        .get();
+    if (outQuery.docs.isNotEmpty) {
+      throw Exception('لا يمكن التفويض لهذا المستخدم لأنه مفوض لشخص آخر حالياً (يمنع سلسلة التفويض).');
+    }
+
+    // منع السلاسل: هل المستخدم الحالي مفوض من شخص آخر؟
+    final inQuery = await _firestore.collection('delegations')
+        .where('delegatee_id', isEqualTo: user.uid)
+        .where('status', isEqualTo: 'active')
+        .get();
+    if (inQuery.docs.isNotEmpty) {
+      throw Exception('لا يمكنك التفويض لأنك حالياً تمارس مهامك بتفويض من شخص آخر.');
+    }
+
     await _firestore.collection('delegations').add({
       'delegator_id': user.uid,
       'delegatee_id': delegateeId,
       'start_date': Timestamp.fromDate(startDate),
       'end_date': Timestamp.fromDate(endDate),
       'notes': notes,
+      'scope': scope,
       'status': 'active',
       'created_at': FieldValue.serverTimestamp(),
     });
@@ -109,5 +129,37 @@ class DelegationService {
       }
     }
     return delegatorIds;
+  }
+
+  /// مساعد لاستنتاج صفة النيابة (On Behalf Of) في حال كان المستخدم الحالي يتخذ إجراء بالنيابة عن الأصيل
+  Future<Map<String, String>?> getOnBehalfOfContext(Map<String, dynamic> docData, String currentUserId) async {
+    String? principalId;
+    
+    // 1. هل المستخدم الحالي ينوب عن المستهدف الأصلي؟
+    final targetId = docData['target_id'] as String?;
+    if (targetId != null && targetId != currentUserId && !targetId.startsWith('ROLE:')) {
+      final isDelegatee = await hasActiveDelegation(targetId);
+      if (isDelegatee) principalId = targetId;
+    }
+
+    // 2. أو هل هو ينوب عن المرسل؟
+    if (principalId == null) {
+      final senderId = docData['sender_id'] as String?;
+      if (senderId != null && senderId != currentUserId) {
+        final isDelegatee = await hasActiveDelegation(senderId);
+        if (isDelegatee) principalId = senderId;
+      }
+    }
+
+    if (principalId != null) {
+      final pDoc = await _firestore.collection('users').doc(principalId).get();
+      if (pDoc.exists) {
+        return {
+          'id': principalId,
+          'name': pDoc.data()?['full_name'] ?? 'مجهول',
+        };
+      }
+    }
+    return null;
   }
 }

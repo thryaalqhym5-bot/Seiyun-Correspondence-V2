@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class CommunicationModel {
@@ -16,7 +17,7 @@ class CommunicationModel {
   final String currentRcvId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
-  final String? generatedDocxUrl;
+  final String? generatedPdfUrl;
   final String? finalPdfPath;
   final String? digitalSignature;
   final String? senderSignatureUrl;
@@ -45,6 +46,12 @@ class CommunicationModel {
   final bool isCircular;
   final bool isExternalOutgoing;
   bool isDelegated;
+  final List<List<String>>? tableData;
+  
+  // حقول مساحات العمل والتوجيه المبني على المنصب
+  final String? senderRole;
+  final String? targetRole;
+  final String? targetCollegeId;
 
   CommunicationModel({
     this.id,
@@ -62,7 +69,7 @@ class CommunicationModel {
     required this.currentRcvId,
     this.createdAt,
     this.updatedAt,
-    this.generatedDocxUrl,
+    this.generatedPdfUrl,
     this.finalPdfPath,
     this.digitalSignature,
     this.senderSignatureUrl,
@@ -84,6 +91,10 @@ class CommunicationModel {
     this.isCircular = false,
     this.isExternalOutgoing = false,
     this.isDelegated = false,
+    this.tableData,
+    this.senderRole,
+    this.targetRole,
+    this.targetCollegeId,
   });
 
   factory CommunicationModel.fromJson(Map<String, dynamic> json, [String? docId]) {
@@ -103,7 +114,7 @@ class CommunicationModel {
       currentRcvId: json['current_rcv_id'] as String? ?? '',
       createdAt: json['created_at'] != null ? (json['created_at'] as Timestamp).toDate() : null,
       updatedAt: json['updated_at'] != null ? (json['updated_at'] as Timestamp).toDate() : null,
-      generatedDocxUrl: json['generated_docx_url'] as String?,
+      generatedPdfUrl: json['generated_pdf_url'] as String?,
       finalPdfPath: json['final_pdf_path'] as String?,
       digitalSignature: json['digital_signature'] as String?,
       senderSignatureUrl: json['sender_signature_url'] as String?,
@@ -125,6 +136,14 @@ class CommunicationModel {
       isCircular: json['is_circular'] as bool? ?? false,
       isExternalOutgoing: json['is_external_outgoing'] as bool? ?? false,
       isDelegated: json['is_delegated'] as bool? ?? false,
+      tableData: json['table_data'] != null
+          ? (json['table_data'] is String ? jsonDecode(json['table_data']) as List : json['table_data'] as List)
+              .map((row) => (row as List).map((e) => e.toString()).toList())
+              .toList()
+          : null,
+      senderRole: json['sender_role'] as String?,
+      targetRole: json['target_role'] as String?,
+      targetCollegeId: json['target_college_id'] as String?,
     );
   }
 
@@ -144,7 +163,7 @@ class CommunicationModel {
       'current_rcv_id': currentRcvId,
       if (createdAt != null) 'created_at': Timestamp.fromDate(createdAt!),
       'updated_at': FieldValue.serverTimestamp(),
-      if (generatedDocxUrl != null) 'generated_docx_url': generatedDocxUrl,
+      if (generatedPdfUrl != null) 'generated_pdf_url': generatedPdfUrl,
       if (finalPdfPath != null) 'final_pdf_path': finalPdfPath,
       if (digitalSignature != null) 'digital_signature': digitalSignature,
       if (senderSignatureUrl != null) 'sender_signature_url': senderSignatureUrl,
@@ -166,6 +185,10 @@ class CommunicationModel {
       'is_circular': isCircular,
       'is_external_outgoing': isExternalOutgoing,
       'is_delegated': isDelegated,
+      if (tableData != null) 'table_data': jsonEncode(tableData),
+      if (senderRole != null) 'sender_role': senderRole,
+      if (targetRole != null) 'target_role': targetRole,
+      if (targetCollegeId != null) 'target_college_id': targetCollegeId,
     };
   }
 

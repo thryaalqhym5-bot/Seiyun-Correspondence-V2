@@ -4,6 +4,10 @@ import 'package:timeago/timeago.dart' as timeago;
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/models/notification_model.dart';
 import '../../../../core/services/notification_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/models/communication_model.dart';
+import '../../../communications/presentation/pages/create_communication_page.dart';
+import '../../../communications/presentation/widgets/message_detail_widget.dart';
 
 class NotificationsDropdown extends StatefulWidget {
   const NotificationsDropdown({super.key});
@@ -183,7 +187,48 @@ class _NotificationsDropdownState extends State<NotificationsDropdown> {
           _notificationService.markAsRead(notif.id!);
         }
         _closeDropdown();
-        // Here we could navigate based on notif.type and relatedDocId
+        
+        if (notif.relatedDocId != null) {
+          FirebaseFirestore.instance.collection('communications').doc(notif.relatedDocId).get().then((doc) {
+            if (!mounted) return;
+            if (doc.exists) {
+              final data = doc.data() as Map<String, dynamic>;
+              final commModel = CommunicationModel.fromJson(data, doc.id);
+              
+              if (notif.type == 'draft_request') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CreateCommunicationPage(originalRequest: commModel),
+                  ),
+                );
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      backgroundColor: const Color(0xFF0A192F),
+                      appBar: AppBar(
+                        title: const Text('تفاصيل المراسلة'),
+                        backgroundColor: const Color(0xFF112240),
+                        centerTitle: true,
+                      ),
+                      body: MessageDetailWidget(
+                        message: commModel,
+                        emptyIcon: Icons.description,
+                        emptyText: 'لا توجد تفاصيل',
+                        accentColor: Colors.blueAccent,
+                        isOutgoing: data['sender_id'] == FirebaseAuth.instance.currentUser?.uid,
+                      ),
+                    ),
+                  ),
+                );
+              }
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('هذه المراسلة لم تعد موجودة')));
+            }
+          });
+        }
       },
       child: Padding(
         padding: const EdgeInsets.all(16.0),

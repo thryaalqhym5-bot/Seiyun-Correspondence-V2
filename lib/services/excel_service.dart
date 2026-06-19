@@ -1,12 +1,13 @@
-import 'dart:io';
+import 'package:universal_io/io.dart';
 import 'package:excel/excel.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:csv/csv.dart';
+import 'dart:typed_data';
 class ExcelService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   /// دالة رفع ملف الهيكل والأكاديميين (الملف الأول بدون إيميلات)
-  Future<void> uploadExcelFile({required String filePath, required Function(String) onProgress}) async {
+  Future<void> uploadExcelFile({required String filePath, required Function(String) onProgress, Uint8List? fileBytes}) async {
     try {
       if (filePath.isNotEmpty) {
         onProgress('جاري قراءة الملف المختار...');
@@ -254,9 +255,9 @@ class ExcelService {
   }
 
   /// دالة استيراد ملف القيادات الذكي (الملف الثاني)
-  Future<void> importLeadershipExcel({required String filePath, required Function(String) onProgress}) async {
+  Future<void> importLeadershipExcel({required String filePath, required Function(String) onProgress, Uint8List? fileBytes}) async {
     try {
-      if (filePath.isEmpty) return;
+      if (filePath.isEmpty && fileBytes == null) return;
       onProgress('جاري قراءة ملف القيادات...');
 
       List<List<dynamic>> rows = [];
@@ -265,7 +266,7 @@ class ExcelService {
 
       if (filePath.toLowerCase().endsWith('.csv')) {
         onProgress('جاري معالجة ملف CSV...');
-        String rawData = await File(filePath).readAsString(); // يفترض أن الترميز UTF-8
+        String rawData = fileBytes != null ? String.fromCharCodes(fileBytes) : await File(filePath).readAsString(); // يفترض أن الترميز UTF-8
         List<String> lines = rawData.split('\n');
 
         // تخطي أول 5 أسطر
@@ -550,8 +551,9 @@ class ExcelService {
           if (currentEntityName.isNotEmpty) {
              DocumentReference collegeRef = _firestore.collection('colleges').doc(entityId);
              String entityType = 'college';
-             if (currentEntityName.contains('مركز')) entityType = 'center';
-             else if (currentEntityName == 'رئاسة الجامعة') entityType = 'presidency';
+             if (currentEntityName.contains('مركز')) {
+               entityType = 'center';
+             } else if (currentEntityName == 'رئاسة الجامعة') entityType = 'presidency';
 
              batch.set(collegeRef, {
                 'name': currentEntityName,
@@ -590,8 +592,9 @@ class ExcelService {
           String secondaryTitle = 'none';
           
           // يجب فحص (نائب) قبل (عميد) أو (رئيس) لتجنب الأخطاء
-          if (position.contains('نائب') && position.contains('رئيس')) adminTitle = 'university_vp';
-          else if (position.contains('رئيس الجامعة')) adminTitle = 'university_president';
+          if (position.contains('نائب') && position.contains('رئيس')) {
+            adminTitle = 'university_vp';
+          } else if (position.contains('رئيس الجامعة')) adminTitle = 'university_president';
           else if (position.contains('أمين') || position.contains('امين')) adminTitle = 'general_secretary';
           else if (position.contains('نائب') && (position.contains('عميد') || currentEntityName.contains('كلية'))) adminTitle = 'vice_dean';
           else if (position.contains('عميد')) adminTitle = 'dean';

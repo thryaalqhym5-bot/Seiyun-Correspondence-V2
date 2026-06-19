@@ -1,8 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:universal_io/io.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 class AiService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -44,11 +45,8 @@ class AiService {
   Future<List<String>> _listAvailableModels(String apiKey) async {
     try {
       final url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey');
-      final client = HttpClient();
-      final request = await client.getUrl(url);
-      final response = await request.close();
-      final responseBody = await response.transform(utf8.decoder).join();
-      client.close();
+      final response = await http.get(url);
+      final responseBody = response.body;
       
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(responseBody);
@@ -71,8 +69,8 @@ class AiService {
 
   /// استخلاص بيانات المراسلة الرسمية من الملف المرفق باستخدام Gemini
   Future<Map<String, String>?> extractDocumentMetadata(PlatformFile file) async {
-    if (file.path == null) {
-      throw 'مسار الملف غير متوفر. الرجاء اختيار الملف مجدداً.';
+    if (file.path == null && file.bytes == null) {
+      throw 'بيانات الملف غير متوفرة. الرجاء اختيار الملف مجدداً.';
     }
 
     // 1. تحديد نوع الميم (MimeType) بناءً على امتداد الملف
@@ -98,18 +96,19 @@ class AiService {
     }
 
     // 3. قراءة محتوى الملف وتحويله لـ Base64
-    final File localFile = File(file.path!);
-    if (!await localFile.exists()) {
-      throw 'الملف المحدد غير موجود على الجهاز.';
+    final List<int> bytes;
+    if (file.bytes != null) {
+      bytes = file.bytes!;
+    } else {
+      final File localFile = File(file.path!);
+      if (!await localFile.exists()) {
+        throw 'الملف المحدد غير موجود على الجهاز.';
+      }
+      bytes = await localFile.readAsBytes();
     }
-
-    final bytes = await localFile.readAsBytes();
     final base64Data = base64Encode(bytes);
 
     // 4. بناء الطلب وإرساله لـ Gemini
-    final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 30);
-
     final promptText = 'أنت مساعد إداري خبير في أرشفة المراسلات الرسمية في جامعة سيئون. '
         'قم بقراءة وتحليل وثيقة الخطاب الرسمية المرفقة باللغة العربية بدقة فائقة، واستخلص الحقول الإدارية التالية:\n'
         '1. موضوع الخطاب بدقة وعناية واختصار (subject)\n'
@@ -142,21 +141,20 @@ class AiService {
         'responseMimeType': 'application/json',
       }
     };
-
-    final modelsToTry = [modelName, 'gemini-1.5-flash', 'gemini-2.0-flash-lite', 'gemini-pro'];
-
+    final modelsToTry = [modelName, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro'];
     for (int i = 0; i < modelsToTry.length; i++) {
       final currentModel = modelsToTry[i];
       final url = Uri.parse(
           'https://generativelanguage.googleapis.com/v1beta/models/$currentModel:generateContent?key=$apiKey');
 
       try {
-        final request = await client.postUrl(url);
-        request.headers.contentType = ContentType.json;
-        request.write(jsonEncode(requestPayload));
+        final response = await http.post(
+          url,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(requestPayload),
+        ).timeout(const Duration(seconds: 30));
 
-        final response = await request.close();
-        final responseBody = await response.transform(utf8.decoder).join();
+        final responseBody = response.body;
 
         if (response.statusCode == 200) {
           final Map<String, dynamic> responseJson = jsonDecode(responseBody);
@@ -207,7 +205,7 @@ class AiService {
         }
       } catch (e) {
         debugPrint('AI Extraction Error: $e');
-        if (e is SocketException) {
+        if (e is SocketException || e.toString().contains('ClientException') || e.toString().contains('TimeoutException')) {
           throw 'فشل في الاتصال بالإنترنت. يرجى التحقق من اتصال الشبكة وإعادة المحاولة.';
         }
         

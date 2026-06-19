@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_colors.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class InquiryPage extends StatefulWidget {
   const InquiryPage({super.key});
@@ -256,11 +256,28 @@ class _InquiryPageState extends State<InquiryPage> {
             ],
           ),
           if (isVerified) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             const Text(
-              'تم التحقق بنجاح من التوقيع الرقمي لهذه الوثيقة.',
-              style: TextStyle(color: AppColors.success),
+              'تم التحقق بنجاح من التوقيع الرقمي لهذه الوثيقة. الوثيقة مطابقة للأصل.',
+              style: TextStyle(color: AppColors.success, fontSize: 16, fontWeight: FontWeight.bold),
             ),
+            const SizedBox(height: 16),
+            if (_result!['generated_pdf_url'] != null)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    launchUrl(Uri.parse(_result!['generated_pdf_url']), mode: LaunchMode.externalApplication);
+                  },
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('عرض الوثيقة الأصلية (للمطابقة)'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    backgroundColor: AppColors.success,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ),
           ],
           const Divider(height: 32, color: AppColors.border),
           _buildDetailRow('الموضوع:', subject),

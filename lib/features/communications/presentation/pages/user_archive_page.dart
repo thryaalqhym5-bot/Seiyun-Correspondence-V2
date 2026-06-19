@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/services/archive_service.dart';
-import '../../../../data/services/local_storage_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'folder_communications_page.dart';
 
 class UserArchivePage extends StatefulWidget {
@@ -14,7 +14,6 @@ class UserArchivePage extends StatefulWidget {
 
 class _UserArchivePageState extends State<UserArchivePage> {
   final ArchiveService _archiveService = ArchiveService();
-  final LocalStorageService _localStorageService = LocalStorageService();
 
   String? _entityId;
   String? _entityType;
@@ -28,34 +27,35 @@ class _UserArchivePageState extends State<UserArchivePage> {
 
   Future<void> _initArchive() async {
     try {
-      // أولاً: محاولة من LocalStorage
-      final user = await _localStorageService.getUser();
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
       
-      String deptId = user?.deptId ?? '';
-      String collegeId = user?.collegeId ?? '';
-      String adminTitle = '';
+      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      if (!doc.exists) return;
+      
+      final data = doc.data()!;
+      String deptId = data['dept_id'] ?? '';
+      String collegeId = data['college_id'] ?? '';
+      String adminTitle = data['administrative_title'] ?? '';
 
-      // إذا LocalStorage فارغ، نجلب من Firestore مباشرة
-      if (deptId.isEmpty && collegeId.isEmpty) {
-        final uid = FirebaseAuth.instance.currentUser?.uid;
-        if (uid != null) {
-          final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-          if (doc.exists) {
-            final data = doc.data()!;
-            deptId = data['dept_id'] ?? '';
-            collegeId = data['college_id'] ?? '';
-            adminTitle = data['administrative_title'] ?? '';
-            debugPrint('📁 Archive: Loaded from Firestore - dept=$deptId, college=$collegeId, title=$adminTitle');
-          }
+      final prefs = await SharedPreferences.getInstance();
+      int savedIndex = prefs.getInt('active_affiliation_$uid') ?? 0;
+      
+      if (data['affiliations'] != null) {
+        final affs = List.from(data['affiliations']);
+        if (savedIndex < affs.length) {
+          deptId = affs[savedIndex]['dept_id'] ?? '';
+          collegeId = affs[savedIndex]['college_id'] ?? '';
+          adminTitle = affs[savedIndex]['administrative_title'] ?? '';
         }
-      } else {
-        adminTitle = user?.administrativeTitle ?? '';
-        debugPrint('📁 Archive: Loaded from LocalStorage - dept=$deptId, college=$collegeId');
       }
 
-      // العميد يرى أرشيف الكلية (وليس القسم)
+      debugPrint('📁 Archive: Loaded active role - dept=$deptId, college=$collegeId, title=$adminTitle');
+
+      // العميد والسكرتير الخاص به يريان أرشيف الكلية (وليس القسم)
       final deanRoles = ['dean', 'center_director', 'general_director'];
-      if (deanRoles.contains(adminTitle) && collegeId.isNotEmpty) {
+      if ((deanRoles.contains(adminTitle) || (adminTitle == 'secretary' && data['manager_id'] != null)) && collegeId.isNotEmpty) {
+        // نتحقق مما إذا كان السكرتير يعمل لدى العميد. في النظام الحالي، إذا كان السكرتير لديه collegeId فهذا يعني أنه سكرتير الكلية
         _entityId = collegeId;
         _entityType = 'college';
       } else if (deptId.isNotEmpty) {

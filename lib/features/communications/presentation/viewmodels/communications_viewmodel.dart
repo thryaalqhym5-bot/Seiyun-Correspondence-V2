@@ -45,6 +45,14 @@ class CommunicationsViewModel extends ChangeNotifier {
     return _repository.getPendingDispatchStream(collegeId);
   }
 
+  Stream<List<CommunicationModel>> getSecretaryTasksStream() {
+    return _repository.getSecretaryTasksStream();
+  }
+
+  Stream<List<CommunicationModel>> getManagerSentTasksStream() {
+    return _repository.getManagerSentTasksStream();
+  }
+
   void selectMessage(CommunicationModel message) {
     _selectedMessage = message;
     notifyListeners();

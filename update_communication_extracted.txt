@@ -1,0 +1,120 @@
+  Future<void> updateCommunication({
+    required String commId,
+    required String subject,
+    required String bodyText,
+    required String selectedType,
+    required String selectedPriority,
+    String? selectedTemplateId,
+    required String selectedTargetId,
+    required String selectedTargetName,
+    required String selectedTargetDeptId,
+    required bool isCircular,
+    required String? selectedTargetGroup,
+    List<File> attachments = const [],
+    List<Map<String, dynamic>> existingAttachments = const [],
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw Exception('غير مسجل الدخول. يرجى تسجيل الدخول مرة أخرى.');
+    }
+    final currentUserName = await _getCurrentUserName();
+
+    final ref = _firestore.collection('communications').doc(commId);
+    final docSnap = await ref.get();
+    if (!docSnap.exists) throw Exception('المراسلة غير موجودة');
+
+    final docData = docSnap.data()!;
+    if (docData['sender_id'] != user.uid) {
+      throw Exception(
+        'غير مصرح لك بتعديل هذه المراسلة. أنت لست مرسلها الأصلي.',
+      );
+    }
+
+    final currentStatus = docData['status'];
+    if (currentStatus != 'returned_for_edit' && currentStatus != 'draft') {
+      throw Exception('لا يمكن تعديل هذه المراسلة حالياً.');
+    }
+
+    final routingResult = await routing.resolveRecipient(
+      senderId: user.uid,
+      selectedTargetId: selectedTargetId,
+      securityLevel: docData['security_level'],
+    );
+
+    List<Map<String, dynamic>> updatedAttachments = List.from(
+      existingAttachments,
+    );
+    if (attachments.isNotEmpty) {
+      for (var file in attachments) {
+        final String origName = p.basename(file.path);
+        final String safeName =
+            '${DateTime.now().millisecondsSinceEpoch}_$origName';
+        final attPath = 'communications/attachments/$commId/$safeName';
+
+        final attRef = _storage.ref().child(attPath);
+
+        String contentType = 'application/octet-stream';
+        final ext = p.extension(file.path).toLowerCase();
+        if (ext == '.pdf') {
+          contentType = 'application/pdf';
+        } else if (ext == '.jpg' || ext == '.jpeg')
+          contentType = 'image/jpeg';
+        else if (ext == '.png')
+          contentType = 'image/png';
+        else if (ext == '.doc')
+          contentType = 'application/msword';
+        else if (ext == '.docx')
+          contentType =
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        else if (ext == '.xls')
+          contentType = 'application/vnd.ms-excel';
+        else if (ext == '.xlsx')
+          contentType =
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+        final metadata = SettableMetadata(contentType: contentType);
+        await attRef.putFile(file, metadata);
+        final downloadUrl = await attRef.getDownloadURL();
+
+        updatedAttachments.add({
+          'name': origName,
+          'url': downloadUrl,
+          'size': await file.length(),
+          'extension': p.extension(file.path).replaceAll('.', ''),
+        });
+      }
+    }
+
+    await ref.update({
+      'subject': subject,
+      'body_text': bodyText,
+      'body': bodyText,
+      'type': selectedType,
+      'priority': selectedPriority,
+      'template_id': selectedTemplateId,
+      'target_id': selectedTargetId,
+      'target_name': selectedTargetName,
+      'target_dept_id': selectedTargetDeptId,
+      'current_dept_id': selectedTargetDeptId,
+      'is_circular': isCircular,
+      'target_group': selectedTargetGroup,
+      'status': routingResult.status,
+      'current_rcv_id': routingResult.actualRecipientId,
+      'updated_at': FieldValue.serverTimestamp(),
+      'last_action_at': FieldValue.serverTimestamp(),
+      'attachments': updatedAttachments,
+    });
+
+    await ref.collection('tracking').add({
+      'action': 'edit_and_resubmit',
+      'from_id': user.uid,
+      'from_name': currentUserName,
+      'to_id': routingResult.actualRecipientId,
+      'to_name':
+          selectedTargetName, // Name might differ, but acceptable for tracking
+      'from_status': currentStatus,
+      'to_status': routingResult.status,
+      'timestamp': FieldValue.serverTimestamp(),
+      'comment': 'تم تعديل المراسلة وإعادة إرسالها',
+    });
+  }

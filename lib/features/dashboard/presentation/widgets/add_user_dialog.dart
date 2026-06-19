@@ -38,7 +38,8 @@ class _AddUserDialogState extends State<AddUserDialog> {
   }
 
   Future<void> _loadManagers() async {
-    final snap = await FirebaseFirestore.instance
+    // جلب المدراء بناءً على الصلاحية القديمة (role) أو المنصب الإداري الأساسي
+    final roleQuery = await FirebaseFirestore.instance
         .collection('users')
         .where('role', whereIn: [
           'president', 
@@ -47,17 +48,36 @@ class _AddUserDialogState extends State<AddUserDialog> {
           'vp_postgraduate_studies', 
           'secretary_general',
           'dean', 
-          'vice_dean' // Keep existing managers if any
+          'vice_dean'
         ])
         .get();
-    
+
+    final titleQuery = await FirebaseFirestore.instance
+        .collection('users')
+        .where('administrative_title', whereIn: [
+          'university_president', 
+          'university_vp', 
+          'general_secretary', 
+          'dean', 
+          'vice_dean', 
+          'center_director', 
+          'general_director', 
+          'head_of_department'
+        ])
+        .get();
+        
     if (mounted) {
       setState(() {
-        _managers = snap.docs.map((doc) {
-          final data = doc.data();
-          data['uid'] = doc.id;
-          return data;
-        }).toList();
+        final Map<String, Map<String, dynamic>> uniqueManagers = {};
+        
+        for (var doc in roleQuery.docs) {
+          uniqueManagers[doc.id] = doc.data()..['uid'] = doc.id;
+        }
+        for (var doc in titleQuery.docs) {
+          uniqueManagers[doc.id] = doc.data()..['uid'] = doc.id;
+        }
+
+        _managers = uniqueManagers.values.toList();
       });
     }
   }
@@ -300,26 +320,54 @@ class _AddUserDialogState extends State<AddUserDialog> {
               ),
               if (selectedRole == 'executive_secretary' || (_affiliations.isNotEmpty && _affiliations.first['administrative_title'] == 'secretary')) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _managers.any((m) => m['uid'] == selectedManagerId) ? selectedManagerId : null,
-                  dropdownColor: const Color(0xFF112240),
-                  style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    labelText: 'المدير المباشر (يتبع لمن؟)',
-                    filled: true,
-                    fillColor: Colors.white.withValues(alpha: 0.05),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  ),
-                  items: _managers.map<DropdownMenuItem<String>>((m) {
-                    String managerLabel = m['administrative_title'] == 'university_president' ? 'رئيس الجامعة'
-                        : (m['administrative_title'] == 'university_vp' ? 'نائب رئيس الجامعة'
-                        : (m['administrative_title'] == 'dean' ? 'عميد الكلية'
-                        : (m['administrative_title'] == 'center_director' ? 'مدير المركز'
-                        : (m['administrative_title'] == 'general_director' ? 'مدير عام'
-                        : (m['administrative_title']?.contains('vice_dean') == true ? 'نائب العميد' : 'مسؤول')))));
-                    return DropdownMenuItem<String>(value: m['uid'], child: Text('${m['full_name']} ($managerLabel)'));
-                  }).toList(),
-                  onChanged: (value) => setState(() => selectedManagerId = value),
+                Builder(
+                  builder: (context) {
+                    final currentCollegeId = _affiliations.isNotEmpty ? _affiliations.first['college_id'] : '';
+                    List<Map<String, dynamic>> filteredManagers = _managers.where((m) {
+                      final mAffs = m['affiliations'] as List<dynamic>?;
+                      if (currentCollegeId != null && currentCollegeId.toString().isNotEmpty) {
+                        if (mAffs != null) return mAffs.any((aff) => aff['college_id'] == currentCollegeId);
+                        return m['college_id'] == currentCollegeId;
+                      } else {
+                        // رئاسة الجامعة
+                        if (mAffs != null) return mAffs.any((aff) => aff['college_id'] == '' || aff['college_id'] == null);
+                        return m['college_id'] == '' || m['college_id'] == null;
+                      }
+                    }).toList();
+
+                    // If previously selected manager is not in the filtered list, reset it to null or the only available option
+                    String? dropDownValue;
+                    if (filteredManagers.any((m) => m['uid'] == selectedManagerId)) {
+                      dropDownValue = selectedManagerId;
+                    } else if (filteredManagers.length == 1) {
+                      dropDownValue = filteredManagers.first['uid'];
+                      // Cannot call setState during build, but we can set the variable so it saves correctly
+                      selectedManagerId = dropDownValue;
+                    }
+
+                    return DropdownButtonFormField<String>(
+                      key: ValueKey('manager_dropdown_$currentCollegeId'),
+                      initialValue: dropDownValue,
+                      dropdownColor: const Color(0xFF112240),
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        labelText: 'المدير المباشر (يتبع لمن؟)',
+                        filled: true,
+                        fillColor: Colors.white.withValues(alpha: 0.05),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      ),
+                      items: filteredManagers.map<DropdownMenuItem<String>>((m) {
+                        String managerLabel = m['administrative_title'] == 'university_president' ? 'رئيس الجامعة'
+                            : (m['administrative_title'] == 'university_vp' ? 'نائب رئيس الجامعة'
+                            : (m['administrative_title'] == 'dean' ? 'عميد الكلية'
+                            : (m['administrative_title'] == 'center_director' ? 'مدير المركز'
+                            : (m['administrative_title'] == 'general_director' ? 'مدير عام'
+                            : (m['administrative_title']?.contains('vice_dean') == true ? 'نائب العميد' : 'مسؤول')))));
+                        return DropdownMenuItem<String>(value: m['uid'], child: Text('${m['full_name']} ($managerLabel)'));
+                      }).toList(),
+                      onChanged: (value) => setState(() => selectedManagerId = value),
+                    );
+                  }
                 ),
               ],
               const SizedBox(height: 12),

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'dart:async';
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../services/excel_service.dart';
 
@@ -26,6 +26,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
   String? _selectedFilePath;
   String? _selectedFileName;
   String? _selectedFileSize;
+  Uint8List? _selectedFileBytes;
   
   double _progressValue = 0.0;
   Timer? _progressTimer;
@@ -92,12 +93,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
     return "${(bytes / (1024 * (i > 0 ? i : 1))).toStringAsFixed(1)} ${suffixes[i]}";
   }
 
-  void _handleFile(String path, String name) {
-    final file = File(path);
-    if (!file.existsSync()) return;
-
-    final length = file.lengthSync();
-    
+  void _handleFile(String? path, String name, int length, {Uint8List? bytes}) {
     // Validation: Check Extension
     if (!name.toLowerCase().endsWith('.xlsx') && !name.toLowerCase().endsWith('.csv')) {
       _showErrorSnackBar('صيغة الملف غير مدعومة. يرجى رفع ملف Excel (.xlsx) أو ملف نصي (.csv) فقط.');
@@ -111,9 +107,10 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
     }
 
     setState(() {
-      _selectedFilePath = path;
+      _selectedFilePath = path; // might be null on Web
       _selectedFileName = name;
       _selectedFileSize = _formatFileSize(length);
+      _selectedFileBytes = bytes;
       _statusMessage = 'تم التحقق من الملف بنجاح. جاهز للرفع.';
       _uploadSuccess = false;
       _isUploading = false;
@@ -124,11 +121,13 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
   Future<void> _pickFile() async {
     FilePickerResult? result = await FilePicker.pickFiles(
       type: FileType.custom,
+      withData: true,
       allowedExtensions: ['xlsx', 'csv'],
     );
 
-    if (result != null && result.files.single.path != null) {
-      _handleFile(result.files.single.path!, result.files.single.name);
+    if (result != null && result.files.isNotEmpty) {
+      final file = result.files.first;
+      _handleFile(file.path, file.name, file.size, bytes: file.bytes);
     }
   }
 
@@ -203,7 +202,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
   }
 
   Future<void> _startUpload() async {
-    if (_selectedFilePath == null) return;
+    if (_selectedFilePath == null && _selectedFileBytes == null) return;
 
     setState(() {
       _isUploading = true;
@@ -219,7 +218,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
     try {
       if (_isLeadershipFile) {
         await _excelService.importLeadershipExcel(
-          filePath: _selectedFilePath!,
+          filePath: _selectedFilePath ?? '', fileBytes: _selectedFileBytes,
           onProgress: (String message) {
             if (mounted) {
               setState(() {
@@ -230,7 +229,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
         );
       } else {
         await _excelService.uploadExcelFile(
-          filePath: _selectedFilePath!,
+          filePath: _selectedFilePath ?? '', fileBytes: _selectedFileBytes,
           onProgress: (String message) {
             if (mounted) {
               setState(() {
@@ -398,11 +397,12 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
                           
                           // DropTarget Widget (Native Drag & Drop)
                           DropTarget(
-                            onDragDone: (detail) {
+                            onDragDone: (detail) async {
                               if (_isUploading) return;
                               setState(() => _isDragging = false);
                               if (detail.files.isNotEmpty) {
-                                _handleFile(detail.files.first.path, detail.files.first.name);
+                                final length = await detail.files.first.length();
+                                _handleFile(detail.files.first.path, detail.files.first.name, length);
                               }
                             },
                             onDragEntered: (detail) => setState(() => _isDragging = true),

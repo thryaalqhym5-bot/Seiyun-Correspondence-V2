@@ -1,13 +1,7 @@
-import 'dart:typed_data';
-import 'dart:convert';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../widgets/signature_setup_dialog.dart';
 import '../../../communications/presentation/pages/pending_approval_page.dart';
 import 'delegation_management_page.dart';
 import '../../../auth/presentation/pages/login_page.dart';
@@ -17,18 +11,21 @@ import '../../../communications/presentation/pages/inbox_page.dart';
 import '../../../communications/presentation/pages/outbox_page.dart';
 import '../widgets/wall_reminders_widget.dart';
 import '../widgets/workspace_switcher_widget.dart';
+import '../widgets/staff_dashboard_stats_widget.dart';
+import '../widgets/action_card_widget.dart';
+import '../widgets/external_inbox_card_widget.dart';
+import '../widgets/staff_activity_feed_widget.dart';
 import '../../../../core/models/user_model.dart';
 import '../../../communications/presentation/pages/circulars_page.dart';
 import '../../../communications/presentation/pages/secretary_dispatch_page.dart';
 import '../../../communications/presentation/pages/returned_drafts_page.dart';
+import '../../../communications/presentation/pages/guest_requests_page.dart';
 import 'secretary_external_archive_page.dart';
 import '../../../../core/widgets/dashboard_layout.dart';
 import '../widgets/profile_settings_dialog.dart';
 import '../../../../core/services/communication_service.dart';
 import '../../../communications/presentation/pages/external_inbox_page.dart';
-import '../../../communications/data/communications_repository.dart';
 import 'academic_vp_emails_page.dart';
-import '../../../../core/services/communication_service.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/models/notification_model.dart';
 import '../../../../core/models/communication_model.dart';
@@ -63,11 +60,32 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   List<Map<String, dynamic>> recentActivities = [];
   UserModel? currentUserModel;
   int activeAffiliationIndex = 0;
+  bool _isPresidentSecretary = false;
 
   @override
   void initState() {
     super.initState();
     _loadStats();
+    _checkPresidentSecretary();
+  }
+
+  Future<void> _checkPresidentSecretary() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (doc.exists) {
+        final managerId = doc.data()?['manager_id'];
+        if (managerId != null) {
+          final managerDoc = await FirebaseFirestore.instance.collection('users').doc(managerId).get();
+          if (managerDoc.exists && managerDoc.data()?['administrative_title'] == 'university_president') {
+            if (mounted) setState(() { _isPresidentSecretary = true; });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error checking secretary manager: $e');
+    }
   }
 
   Future<void> _loadStats() async {
@@ -239,6 +257,8 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
         return const DelegationManagementPage(); // You might need to import this if not imported
       case 'بريد جاهز للتصدير':
         return const SecretaryDispatchPage();
+      case 'طلبات الزوار':
+        return const GuestRequestsPage();
       default:
         return _buildDashboardContent();
     }
@@ -265,6 +285,9 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
       items.add(SidebarItem(title: 'أرشفة وارد خارجي', icon: Icons.move_to_inbox));
       items.add(SidebarItem(title: 'بريد جاهز للتصدير', icon: Icons.outbox));
       items.add(SidebarItem(title: 'مسودات معادة للتعديل', icon: Icons.edit_note));
+      if (_isPresidentSecretary) {
+        items.add(SidebarItem(title: 'طلبات الزوار', icon: Icons.contact_mail));
+      }
     }
 
     // Managerial features: Approval and Delegation
@@ -364,7 +387,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                   mainAxisExtent: 95,
                                 ),
                                 children: [
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'بريد جاهز للتصدير',
                                 subtitle: 'بانتظار التصدير والأرشفة',
                                 icon: Icons.outbox,
@@ -372,34 +395,45 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                 isPrimary: true,
                                 onTap: () => setState(() => _selectedIndex = _getSidebarItems().indexWhere((i) => i.title == 'بريد جاهز للتصدير')),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'البريد الوارد',
                                 subtitle: 'فرز وإحالة للمدير',
                                 icon: Icons.move_to_inbox,
                                 color: Colors.blueAccent,
                                 onTap: () => setState(() => _selectedIndex = 2),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'المسودات المعادة',
                                 subtitle: 'تحتاج إلى تعديل',
                                 icon: Icons.edit_note,
                                 color: Colors.redAccent,
                                 onTap: () => setState(() => _selectedIndex = _getSidebarItems().indexWhere((i) => i.title == 'مسودات معادة للتعديل')),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'تتبع الصادر',
                                 subtitle: 'متابعة الخطابات المرسلة',
                                 icon: Icons.outbox,
                                 color: Colors.greenAccent,
                                 onTap: () => setState(() => _selectedIndex = 3),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'إنشاء مخاطبة',
                                 subtitle: 'صياغة خطاب جديد',
                                 icon: Icons.add_box,
                                 color: Colors.tealAccent,
                                 onTap: () => setState(() => _selectedIndex = 1),
                               ),
+                              if (_isPresidentSecretary)
+                                ActionCardWidget(
+                                  title: 'طلبات الزوار',
+                                  subtitle: 'طلبات الضيوف والزوار',
+                                  icon: Icons.contact_mail,
+                                  color: Colors.pinkAccent,
+                                  onTap: () {
+                                    final idx = _getSidebarItems().indexWhere((i) => i.title == 'طلبات الزوار');
+                                    if (idx != -1) setState(() => _selectedIndex = idx);
+                                  },
+                                ),
                             ],
                           );
                          },
@@ -411,7 +445,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                   const SizedBox(width: 40),
                   Expanded(
                     flex: 1,
-                    child: _buildActivityFeed(),
+                    child: StaffActivityFeedWidget(recentActivities: recentActivities, isLoadingStats: isLoadingStats),
                   ),
                 ],
               ),
@@ -463,7 +497,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                   mainAxisExtent: 95,
                                 ),
                                 children: [
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'التعاميم الجديدة',
                                 subtitle: 'آخر التعاميم والقرارات',
                                 icon: Icons.campaign,
@@ -471,21 +505,21 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                 isPrimary: true,
                                 onTap: () => setState(() => _selectedIndex = _getSidebarItems().indexWhere((i) => i.title == 'التعاميم والقرارات')),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'المهام والطلبات (الصادر)',
                                 subtitle: 'متابعة طلباتك المرفوعة',
                                 icon: Icons.outbox,
                                 color: Colors.orangeAccent,
                                 onTap: () => setState(() => _selectedIndex = 3),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'الوارد',
                                 subtitle: 'الرسائل المستلمة',
                                 icon: Icons.move_to_inbox,
                                 color: Colors.blueAccent,
                                 onTap: () => setState(() => _selectedIndex = 2),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'إنشاء طلب',
                                 subtitle: 'رفع طلب جديد',
                                 icon: Icons.add_box,
@@ -507,7 +541,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SizedBox(height: 16),
-                        Expanded(child: _buildActivityFeed()),
+                        Expanded(child: StaffActivityFeedWidget(recentActivities: recentActivities, isLoadingStats: isLoadingStats)),
                       ],
                     ),
                   ),
@@ -561,7 +595,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                             mainAxisExtent: 95,
                           ),
                           children: [
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'إنشاء مخاطبة',
                                 subtitle: 'صياغة وإرسال معاملة جديدة',
                                 icon: Icons.add_box_outlined,
@@ -569,14 +603,14 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                 isPrimary: true,
                                 onTap: () => setState(() => _selectedIndex = 1),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'الوارد',
                                 subtitle: 'المعاملات المستلمة',
                                 icon: Icons.move_to_inbox_outlined,
                                 color: Colors.greenAccent,
                                 onTap: () => setState(() => _selectedIndex = 2),
                               ),
-                              _ActionCard(
+                              ActionCardWidget(
                                 title: 'الصادر',
                                 subtitle: 'المعاملات المرسلة',
                                 icon: Icons.outbox_outlined,
@@ -584,7 +618,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                 onTap: () => setState(() => _selectedIndex = 3),
                               ),
                               if (userTitle != 'staff')
-                                _ActionCard(
+                                ActionCardWidget(
                                   title: 'الأرشيف',
                                   subtitle: 'السجلات والوثائق المحفوظة',
                                   icon: Icons.archive_outlined,
@@ -592,7 +626,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                   onTap: () => setState(() => _selectedIndex = _getSidebarItems().indexWhere((i) => i.title == 'الأرشيف')),
                                 ),
                               if (['dean', 'vice_dean', 'vice_dean_student', 'vice_dean_academic', 'vice_dean_postgraduate', 'center_director', 'vice_director', 'general_director', 'head_of_department', 'university_president', 'university_vp', 'general_secretary'].contains(userTitle))
-                                _ActionCard(
+                                ActionCardWidget(
                                   title: 'مجهزة للاعتماد',
                                   subtitle: 'مسودات بانتظار موافقتك',
                                   icon: Icons.checklist_rtl,
@@ -601,11 +635,11 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                   onTap: () => setState(() => _selectedIndex = _getSidebarItems().indexWhere((i) => i.title == 'مجهزة للاعتماد')),
                                 ),
                               if (['dean', 'center_director', 'general_director', 'university_president', 'university_vp', 'general_secretary'].contains(userTitle))
-                                _ExternalInboxCard(
+                                ExternalInboxCardWidget(
                                   onTap: () => setState(() => _selectedIndex = _getSidebarItems().indexWhere((i) => i.title == 'وارد خارجي')),
                                 ),
                               if (['dean', 'vice_dean', 'vice_dean_student', 'vice_dean_academic', 'vice_dean_postgraduate', 'center_director', 'vice_director', 'general_director', 'head_of_department', 'university_president', 'university_vp', 'general_secretary'].contains(userTitle))
-                                _ActionCard(
+                                ActionCardWidget(
                                   title: 'طلب صياغة',
                                   subtitle: 'توجيه السكرتير بصياغة مسودة',
                                   icon: Icons.edit_document,
@@ -613,7 +647,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                   onTap: () => _showDraftRequestDialog(),
                                 ),
                               if (['dean', 'vice_dean', 'vice_dean_student', 'vice_dean_academic', 'vice_dean_postgraduate', 'center_director', 'vice_director', 'general_director', 'head_of_department', 'university_president', 'university_vp', 'general_secretary'].contains(userTitle))
-                                _ActionCard(
+                                ActionCardWidget(
                                   title: 'تفويض الصلاحيات',
                                   subtitle: 'إدارة نوابك ومفوضيك',
                                   icon: Icons.groups,
@@ -621,7 +655,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                   onTap: () => setState(() => _selectedIndex = _getSidebarItems().indexWhere((i) => i.title == 'إدارة التفويض والصلاحيات')),
                                 ),
                               if (userTitle == 'university_vp_academic')
-                                _ActionCard(
+                                ActionCardWidget(
                                   title: 'تفعيل الحسابات',
                                   subtitle: 'إضافة إيميلات الأكاديميين',
                                   icon: Icons.manage_accounts_outlined,
@@ -629,7 +663,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                                   onTap: () => setState(() => _selectedIndex = _getSidebarItems().indexWhere((i) => i.title == 'تفعيل إيميلات الأكاديميين')),
                                 ),
                               if (userTitle == 'vice_dean_academic')
-                                _ActionCard(
+                                ActionCardWidget(
                                   title: 'إدارة أعضاء الكلية',
                                   subtitle: 'تعديل وحذف الأعضاء',
                                   icon: Icons.people_alt_outlined,
@@ -641,7 +675,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                         }
                       ),
                     const SizedBox(height: 32),
-                    _buildMiniStatsRow(),
+                    StaffDashboardStatsWidget(inboxCount: inboxCount, outboxCount: outboxCount, pendingCount: pendingCount, archiveCount: archiveCount),
                   ],
                 ),
               ),
@@ -651,7 +685,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 16),
-                    _buildActivityFeed(),
+                    StaffActivityFeedWidget(recentActivities: recentActivities, isLoadingStats: isLoadingStats),
                   ],
                 ),
               ),
@@ -660,219 +694,6 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
         ],
       ),
     );
-  }
-
-  Widget _buildMiniStatsRow() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'نظرة سريعة',
-          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(child: _buildMiniStatCard('وارد اليوم', inboxCount.toString(), Icons.move_to_inbox, Colors.greenAccent)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildMiniStatCard('صادر اليوم', outboxCount.toString(), Icons.outbox, Colors.orangeAccent)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildMiniStatCard('قيد الاعتماد', pendingCount.toString(), Icons.checklist_rtl, Colors.amberAccent)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildMiniStatCard('الأرشيف', archiveCount.toString(), Icons.archive, Colors.purpleAccent)),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMiniStatCard(String title, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-                Text(isLoadingStats ? '...' : value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSignatureCard() {
-    final bool hasSignature = signatureUrl != null && signatureUrl!.isNotEmpty;
-    
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: hasSignature ? Colors.green.withValues(alpha: 0.5) : Colors.orange.withValues(alpha: 0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: hasSignature ? Colors.green.withValues(alpha: 0.05) : Colors.orange.withValues(alpha: 0.05),
-            blurRadius: 10,
-            spreadRadius: 2,
-          )
-        ]
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                hasSignature ? Icons.verified : Icons.warning_amber_rounded,
-                color: hasSignature ? Colors.greenAccent : Colors.orangeAccent,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'التوقيع الإلكتروني',
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            hasSignature 
-                ? 'تم إعداد توقيعك بنجاح. سيتم إرفاقه تلقائياً في مراسلاتك الصادرة.' 
-                : 'لم تقم بإعداد توقيعك بعد. يرجى إعداده لتتمكن من ختم مراسلاتك الرسمية.',
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () => _handleSetupSignature(hasSignature),
-              icon: Icon(hasSignature ? Icons.edit : Icons.draw),
-              label: Text(hasSignature ? 'تعديل التوقيع' : 'إعداد التوقيع الآن'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: hasSignature ? AppColors.background : AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                side: hasSignature ? const BorderSide(color: AppColors.border) : null,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _handleSetupSignature(bool requirePin) async {
-    // 1. Verify PIN if modifying existing signature
-    if (requirePin) {
-      final pinController = TextEditingController();
-      final enteredPin = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: const Text('أمان التعديل', style: TextStyle(color: Colors.white)),
-          content: TextField(
-            controller: pinController,
-            obscureText: true,
-            style: const TextStyle(color: Colors.white),
-            decoration: const InputDecoration(labelText: 'أدخل الرمز السري (PIN) لتعديل توقيعك'),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-            ElevatedButton(onPressed: () => Navigator.pop(context, pinController.text.trim()), child: const Text('تأكيد')),
-          ],
-        ),
-      );
-
-      if (enteredPin == null || enteredPin.isEmpty) return;
-
-      // Verify PIN from Firestore
-      final currentUser = FirebaseAuth.instance.currentUser;
-      final doc = await FirebaseFirestore.instance.collection('users').doc(currentUser!.uid).get();
-      final dbPin = doc.data()?['pin'] ?? doc.data()?['pin_code'];
-      
-      final enteredHashed = sha256.convert(utf8.encode(enteredPin)).toString();
-      bool isMatch = false;
-
-      if (dbPin != null) {
-        final dbPinStr = dbPin.toString().trim();
-        if (dbPinStr.length == 64) {
-          isMatch = (enteredHashed == dbPinStr);
-        } else {
-          isMatch = (enteredPin == dbPinStr);
-          if (isMatch) {
-            await doc.reference.update({'pin': enteredHashed});
-          }
-        }
-      }
-
-      if (!isMatch) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرمز السري خاطئ!'), backgroundColor: Colors.red));
-        return;
-      }
-    }
-
-    // 2. Open Signature Pad Dialog
-    if (!mounted) return;
-    
-    final dynamic signatureBytes = await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const SignatureSetupDialog(),
-    );
-
-    if (signatureBytes != null && signatureBytes is Uint8List) {
-      // 3. Upload to Firebase Storage and update Firestore
-      setState(() => isLoadingStats = true);
-      try {
-        final currentUser = FirebaseAuth.instance.currentUser;
-        
-        final storageRef = FirebaseStorage.instance.ref().child('signatures/${currentUser!.uid}.png');
-        await storageRef.putData(signatureBytes, SettableMetadata(contentType: 'image/png'));
-        final url = await storageRef.getDownloadURL();
-        
-        await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).update({
-          'signature_url': url,
-        });
-        
-        if (mounted) {
-          setState(() {
-            signatureUrl = url;
-            isLoadingStats = false;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ التوقيع بنجاح!'), backgroundColor: Colors.green));
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() => isLoadingStats = false);
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ أثناء حفظ التوقيع: $e'), backgroundColor: Colors.red));
-        }
-      }
-    }
   }
 
   Widget _buildHeader() {
@@ -1023,9 +844,10 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
             
             if (notif.type == 'draft_request' && notif.relatedDocId != null) {
               final doc = await FirebaseFirestore.instance.collection('communications').doc(notif.relatedDocId).get();
-              if (doc.exists && mounted) {
+              if (doc.exists) {
                 final data = doc.data() as Map<String, dynamic>;
                 final draft = CommunicationModel.fromJson(data, doc.id);
+                if (!context.mounted) return;
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -1102,354 +924,6 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
           );
         }
       ),
-    );
-  }
-
-  Widget _buildStatsRow() {
-    return Row(
-      children: [
-        Expanded(child: _StatCard(title: 'وارد اليوم', value: isLoadingStats ? '...' : '$inboxCount', icon: Icons.move_to_inbox, color: Colors.blueAccent)),
-        const SizedBox(width: 24),
-        Expanded(child: _StatCard(title: 'صادر اليوم', value: isLoadingStats ? '...' : '$outboxCount', icon: Icons.outbox, color: Colors.greenAccent)),
-        const SizedBox(width: 24),
-        Expanded(child: _StatCard(title: 'معاملات معلقة', value: isLoadingStats ? '...' : '$pendingCount', icon: Icons.pending_actions, color: Colors.orangeAccent)),
-        const SizedBox(width: 24),
-        Expanded(child: _StatCard(title: 'مكتملة ومؤرشفة', value: isLoadingStats ? '...' : '$archiveCount', icon: Icons.check_circle_outline, color: Colors.purpleAccent)),
-      ],
-    );
-  }
-
-  Widget _buildActivityFeed() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.history, color: Colors.white70),
-              SizedBox(width: 8),
-              Text('آخر المعاملات', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 24),
-          isLoadingStats 
-              ? const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: Colors.blueAccent)))
-              : recentActivities.isEmpty
-                  ? const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('لا توجد نشاطات حديثة', style: TextStyle(color: Colors.white54))))
-                  : ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: recentActivities.length,
-                      itemBuilder: (context, index) {
-                        final data = recentActivities[index];
-                        final subject = data['subject'] ?? 'بدون عنوان';
-                        final timestamp = data['created_at'] as Timestamp?;
-                        final timeStr = timestamp != null 
-                            ? '${timestamp.toDate().year}/${timestamp.toDate().month}/${timestamp.toDate().day}'
-                            : 'غير معروف';
-                        
-                        final priority = data['priority'] ?? 'normal';
-                        final color = priority == 'urgent' ? Colors.redAccent : Colors.blueAccent;
-                        final icon = priority == 'urgent' ? Icons.warning_amber_rounded : Icons.mark_email_unread;
-
-                        return _ActivityItem(
-                          title: subject,
-                          time: timeStr,
-                          icon: icon,
-                          color: color,
-                        );
-                      },
-                    ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  const _StatCard({required this.title, required this.value, required this.icon, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF112240),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
-            child: Icon(icon, color: color, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(title, style: const TextStyle(color: Colors.white54, fontSize: 13)),
-              const SizedBox(height: 4),
-              Text(value, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActionCard extends StatefulWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color color;
-  final bool isPrimary;
-  final VoidCallback onTap;
-
-  const _ActionCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.color,
-    this.isPrimary = false,
-    required this.onTap,
-  });
-
-  @override
-  State<_ActionCard> createState() => _ActionCardState();
-}
-
-class _ActionCardState extends State<_ActionCard> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
-        transform: Matrix4.diagonal3Values(_isHovered ? 1.02 : 1.0, _isHovered ? 1.02 : 1.0, 1.0),
-        decoration: BoxDecoration(
-          color: widget.isPrimary ? widget.color.withValues(alpha: 0.1) : const Color(0xFF112240),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: widget.isPrimary 
-                ? widget.color.withValues(alpha: 0.5) 
-                : (_isHovered ? widget.color.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.05)),
-            width: widget.isPrimary ? 2 : 1.5,
-          ),
-          boxShadow: _isHovered
-              ? [BoxShadow(color: widget.color.withValues(alpha: 0.15), blurRadius: 20, spreadRadius: 2)]
-              : [],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: widget.color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(widget.icon, color: widget.color, size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          widget.title, 
-                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          widget.subtitle, 
-                          style: const TextStyle(color: Colors.white54, fontSize: 11),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_ios, color: Colors.white.withValues(alpha: 0.2), size: 16),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ActivityItem extends StatelessWidget {
-  final String title;
-  final String time;
-  final IconData icon;
-  final Color color;
-
-  const _ActivityItem({required this.title, required this.time, required this.icon, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20.0),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 14)),
-                const SizedBox(height: 4),
-                Text(time, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// بطاقة الوارد الخارجي مع عداد التنبيهات الحي
-class _ExternalInboxCard extends StatelessWidget {
-  final VoidCallback onTap;
-  const _ExternalInboxCard({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = CommunicationsRepository();
-    return StreamBuilder<int>(
-      stream: repo.getUnreadExternalCount(),
-      builder: (context, snapshot) {
-        final count = snapshot.data ?? 0;
-        return MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF112240),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: count > 0
-                      ? Colors.orangeAccent.withValues(alpha: 0.6)
-                      : Colors.white.withValues(alpha: 0.05),
-                  width: count > 0 ? 1.5 : 1,
-                ),
-                boxShadow: count > 0
-                    ? [
-                        BoxShadow(
-                          color: Colors.orangeAccent.withValues(alpha: 0.1),
-                          blurRadius: 12,
-                          spreadRadius: 1,
-                        )
-                      ]
-                    : null,
-              ),
-              child: Row(
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.orangeAccent.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Icon(Icons.markunread_mailbox_outlined,
-                            color: Colors.orangeAccent, size: 32),
-                      ),
-                      if (count > 0)
-                        Positioned(
-                          top: -6,
-                          right: -6,
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(
-                              color: Colors.redAccent,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              count > 9 ? '9+' : count.toString(),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('وارد خارجي',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 6),
-                        Text(
-                          count > 0
-                              ? '$count خطاب جديد بانتظار المراجعة'
-                              : 'لا توجد خطابات جديدة',
-                          style: TextStyle(
-                              color: count > 0
-                                  ? Colors.orangeAccent
-                                  : Colors.white54,
-                              fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_ios,
-                      color: Colors.white.withValues(alpha: 0.2), size: 16),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

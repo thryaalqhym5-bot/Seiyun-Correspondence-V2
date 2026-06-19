@@ -187,7 +187,7 @@ class _AdminArchiveManagementPageState extends State<AdminArchiveManagementPage>
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: docs.length,
-              separatorBuilder: (_, __) => const Divider(color: Colors.white10, height: 1),
+              separatorBuilder: (_, _) => const Divider(color: Colors.white10, height: 1),
               itemBuilder: (context, index) {
                 final data = docs[index].data() as Map<String, dynamic>;
                 return _EntityArchiveTile(

@@ -1,4 +1,4 @@
-import 'dart:io';
+// removed dart:io
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,15 +7,16 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/services/communication_service.dart';
 import '../../../../core/models/communication_model.dart';
+import '../../../../core/utils/title_translator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../../../core/models/user_model.dart';
 
 class CreateCommunicationPage extends StatefulWidget {
   final CommunicationModel? draftToEdit;
   final CommunicationModel? replyTo;
+  final CommunicationModel? originalRequest;
   final bool isExternalReply;
 
-  const CreateCommunicationPage({super.key, this.draftToEdit, this.replyTo, this.isExternalReply = false});
+  const CreateCommunicationPage({super.key, this.draftToEdit, this.replyTo, this.originalRequest, this.isExternalReply = false});
 
   @override
   State<CreateCommunicationPage> createState() => _CreateCommunicationPageState();
@@ -31,42 +32,58 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
   String _selectedType = 'outgoing';
   String _selectedPriority = 'normal';
   String _selectedSecurityLevel = 'normal';
-  String? _selectedTemplateId;
   String? _selectedTargetId;
   String? _selectedTargetName;
   String? _selectedTargetDeptId;
   bool _isCircular = false;
   String? _selectedTargetGroup;
+  String? _selectedTemplateId; // تمت إضافة متغير اختيار القالب
   Map<String, dynamic>? _currentUserData;
-  final List<File> _selectedAttachments = [];
+  final List<PlatformFile> _selectedAttachments = [];
   final List<Map<String, dynamic>> _draftAttachments = [];
   String? _managerNotes;
 
   bool _isLoading = false;
+  List<List<String>>? _tableData;
 
-  late Future<List<DocumentSnapshot>> _usersFuture;
-  late Future<QuerySnapshot> _templatesFuture;
+  late Future<List<Map<String, dynamic>>> _usersFuture;
+  late Future<List<Map<String, dynamic>>> _templatesFuture; // للبحث عن القوالب
 
   @override
   void initState() {
     super.initState();
     _loadCurrentUser();
     _usersFuture = _communicationService.fetchAllowedTargets();
-    _templatesFuture = FirebaseFirestore.instance.collection('templates').where('is_active', isEqualTo: true).get();
+    _templatesFuture = FirebaseFirestore.instance.collection('templates').where('is_active', isEqualTo: true).get().then((snapshot) {
+      return snapshot.docs.map((doc) {
+        return {
+          'id': doc.id,
+          'name': doc.data()['template_name'],
+          'url': doc.data()['docx_path'],
+        };
+      }).toList();
+    });
+
+    if (widget.originalRequest != null) {
+      final req = widget.originalRequest!;
+      _subjectController.text = req.subject;
+      _managerNotes = req.body;
+      _selectedType = 'internal';
+    }
 
     if (widget.draftToEdit != null) {
       final draft = widget.draftToEdit!;
-      _subjectController.text = draft.subject;
-      if (draft.type == 'draft_request') {
-        _managerNotes = draft.body;
-      } else {
-        _bodyController.text = draft.body;
+      if (widget.originalRequest == null) {
+        _subjectController.text = draft.subject;
       }
-      _selectedType = draft.type == 'draft_request' ? 'internal' : draft.type;
-      _selectedPriority = draft.priority;
-      _selectedTemplateId = draft.templateId;
+      _bodyController.text = draft.body;
+      _selectedType = ['outgoing', 'incoming', 'internal'].contains(draft.type) ? draft.type : 'internal';
+      _selectedPriority = ['normal', 'urgent', 'highly_confidential'].contains(draft.priority) ? draft.priority : 'normal';
       if (draft.attachments != null) {
         _draftAttachments.addAll(List<Map<String, dynamic>>.from(draft.attachments!));
+      }
+      if (draft.tableData != null) {
+        _tableData = draft.tableData;
       }
       _isCircular = draft.type == 'circular' || draft.targetId == 'group'; // Best effort approximation
       if (_isCircular) {
@@ -133,8 +150,8 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
   }
 
   Future<void> _sendCommunication() async {
-    if (!_formKey.currentState!.validate() || _selectedTemplateId == null) {
-      _showSnackBar('يرجى إكمال جميع الحقول واختيار القالب');
+    if (!_formKey.currentState!.validate()) {
+      _showSnackBar('يرجى إكمال جميع الحقول المطلوبة');
       return;
     }
     if (!_isCircular && _selectedTargetId == null) {
@@ -168,15 +185,29 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid != null) {
         final prefs = await SharedPreferences.getInstance();
-        final activeIndex = prefs.getInt('active_affiliation_$uid') ?? 0;
-        final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-        final userModel = UserModel.fromJson(doc.data() ?? {}, uid);
-        if (userModel.affiliations.isNotEmpty && activeIndex < userModel.affiliations.length) {
-          final aff = userModel.affiliations[activeIndex];
-          activeTitle = aff.administrativeTitle;
-          activeCollegeId = aff.collegeId;
-          activeDeptId = aff.deptId;
+        int savedIndex = prefs.getInt('active_affiliation_$uid') ?? 0;
+        if (_currentUserData != null) {
+          activeTitle = _currentUserData!['administrative_title'];
+          activeCollegeId = _currentUserData!['college_id'];
+          activeDeptId = _currentUserData!['dept_id'];
+          
+          if (_currentUserData!['affiliations'] != null) {
+            final affs = List.from(_currentUserData!['affiliations']);
+            if (savedIndex < affs.length) {
+              activeTitle = affs[savedIndex]['administrative_title'];
+              activeCollegeId = affs[savedIndex]['college_id'];
+              activeDeptId = affs[savedIndex]['dept_id'];
+            }
+          }
         }
+      }
+
+      String? tRole;
+      String? tCol;
+      if (realTargetUid.startsWith('ROLE:')) {
+        final parts = realTargetUid.split(':');
+        tRole = parts[1];
+        tCol = parts.length > 3 ? parts[3] : '';
       }
 
       await _communicationService.sendCommunication(
@@ -184,7 +215,6 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
         bodyText: _bodyController.text.trim(),
         selectedType: _selectedType,
         selectedPriority: _selectedPriority,
-        selectedTemplateId: _selectedTemplateId!,
         selectedTargetId: _isCircular ? 'group' : realTargetUid,
         selectedTargetName: _isCircular ? _getGroupName(_selectedTargetGroup!) : (_selectedTargetName ?? 'بدون اسم'),
         selectedTargetDeptId: _isCircular ? 'group' : (_selectedTargetDeptId ?? ''),
@@ -201,11 +231,25 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
         overrideSenderTitle: activeTitle,
         overrideSenderDeptId: activeDeptId,
         overrideSenderCollegeId: activeCollegeId,
+        senderDeptId: activeDeptId,
+        senderRole: activeTitle,
+        targetRole: tRole,
+        targetCollegeId: tCol,
+        tableData: _tableData,
+        selectedTemplateId: _selectedTemplateId,
       );
+
+      // إغلاق الطلب الأصلي تلقائياً
+      if (widget.originalRequest?.id != null) {
+        await FirebaseFirestore.instance
+            .collection('communications')
+            .doc(widget.originalRequest!.id)
+            .update({'status': 'completed'});
+      }
 
       if (mounted) {
         _showSnackBar('تم إرسال المخاطبة بنجاح', isError: false);
-        if (widget.draftToEdit != null) {
+        if (widget.draftToEdit != null || widget.originalRequest != null) {
           Navigator.pop(context, true);
         } else {
           _subjectController.clear();
@@ -216,12 +260,11 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
             _selectedTargetName = null;
             _selectedTargetDeptId = null;
             _selectedTargetGroup = null;
-            _selectedTemplateId = null;
-            _selectedType = 'outgoing';
             _selectedPriority = 'normal';
             _selectedSecurityLevel = 'normal';
             _isCircular = false;
             _selectedAttachments.clear();
+            _tableData = null;
           });
         }
       }
@@ -232,26 +275,173 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
     }
   }
 
-  Future<void> _pickAttachments() async {
-    final result = await FilePicker.pickFiles(
-      allowMultiple: true,
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'],
+  void _showTableDialog() {
+    int rows = _tableData?.length ?? 3;
+    int cols = _tableData?.isNotEmpty == true ? _tableData![0].length : 3;
+
+    List<List<TextEditingController>> controllers = List.generate(
+      rows,
+      (r) => List.generate(
+        cols,
+        (c) => TextEditingController(text: _tableData != null && r < _tableData!.length && c < _tableData![r].length ? _tableData![r][c] : ''),
+      ),
     );
-    if (result != null) {
-      for (var file in result.files) {
-        if (file.path != null) {
-          final f = File(file.path!);
-          final sizeInMb = f.lengthSync() / (1024 * 1024);
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1E1E2C),
+              title: const Text('تصميم الجدول', style: TextStyle(color: Colors.blueAccent)),
+              content: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.add_box, color: Colors.white70),
+                            onPressed: () {
+                              setDialogState(() {
+                                cols++;
+                                for (var row in controllers) {
+                                  row.add(TextEditingController());
+                                }
+                              });
+                            },
+                            tooltip: 'إضافة عمود',
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.remove_circle_outline, color: Colors.white70),
+                            onPressed: () {
+                              if (cols > 1) {
+                                setDialogState(() {
+                                  cols--;
+                                  for (var row in controllers) {
+                                    row.last.dispose();
+                                    row.removeLast();
+                                  }
+                                });
+                              }
+                            },
+                            tooltip: 'حذف عمود',
+                          ),
+                          const SizedBox(width: 20),
+                          IconButton(
+                            icon: const Icon(Icons.add_box, color: Colors.white70),
+                            onPressed: () {
+                              setDialogState(() {
+                                rows++;
+                                controllers.add(List.generate(cols, (index) => TextEditingController()));
+                              });
+                            },
+                            tooltip: 'إضافة صف',
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.remove_circle_outline, color: Colors.white70),
+                            onPressed: () {
+                              if (rows > 1) {
+                                setDialogState(() {
+                                  rows--;
+                                  for (var c in controllers.last) {
+                                    c.dispose();
+                                  }
+                                  controllers.removeLast();
+                                });
+                              }
+                            },
+                            tooltip: 'حذف صف',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Table(
+                        defaultColumnWidth: const FixedColumnWidth(100),
+                        border: TableBorder.all(color: Colors.white24),
+                        children: List.generate(rows, (r) {
+                          return TableRow(
+                            children: List.generate(cols, (c) {
+                              return Padding(
+                                padding: const EdgeInsets.all(4.0),
+                                child: TextField(
+                                  controller: controllers[r][c],
+                                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                                  textAlign: TextAlign.center,
+                                  decoration: const InputDecoration(
+                                    border: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.all(8),
+                                  ),
+                                ),
+                              );
+                            }),
+                          );
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _tableData = null;
+                    });
+                    Navigator.pop(context);
+                  },
+                  child: const Text('حذف الجدول', style: TextStyle(color: Colors.red)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('إلغاء', style: TextStyle(color: Colors.white70)),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      _tableData = controllers.map((row) => row.map((c) => c.text).toList()).toList();
+                    });
+                    Navigator.pop(context);
+                  },
+                  child: const Text('حفظ'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    ).then((_) {
+      // clean up memory for unused controllers if canceled, but for simplicity let garbage collector handle the unmounted ones if possible, though dispose is better.
+    });
+  }
+
+  Future<void> _pickAttachments() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        allowMultiple: true,
+        withData: true,
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'],
+      );
+      if (result != null) {
+        for (var file in result.files) {
+          final sizeInMb = file.size / (1024 * 1024);
           if (sizeInMb > 10) {
             _showSnackBar('الملف ${file.name} يتجاوز الحجم المسموح (10MB)', isError: true);
             continue;
           }
           setState(() {
-            _selectedAttachments.add(f);
+            _selectedAttachments.add(file);
           });
         }
       }
+    } catch (e) {
+      _showSnackBar('حدث خطأ أثناء اختيار الملفات: $e', isError: true);
     }
   }
 
@@ -370,8 +560,39 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
                       const SizedBox(height: 16),
                       _buildDropdown('الأولوية', [{'value': 'normal', 'label': 'عادي'}, {'value': 'urgent', 'label': 'عاجل'}, {'value': 'highly_confidential', 'label': 'هام جداً'}], _selectedPriority, (val) => setState(() => _selectedPriority = val!)),
                       const SizedBox(height: 16),
+                      const SizedBox(height: 16),
                       _buildDropdown('مستوى السرية', [{'value': 'normal', 'label': 'عادي'}, {'value': 'confidential', 'label': 'سري'}, {'value': 'top_secret', 'label': 'سري للغاية'}], _selectedSecurityLevel, (val) => setState(() => _selectedSecurityLevel = val!)),
                       const SizedBox(height: 16),
+                      FutureBuilder<List<Map<String, dynamic>>>(
+                        future: _templatesFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
+                            return const Center(child: CircularProgressIndicator());
+                          }
+                          if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
+                            return const Text('لا توجد قوالب متاحة في إدارة القوالب', style: TextStyle(color: Colors.redAccent));
+                          }
+                          final templates = snapshot.data!;
+                          if (_selectedTemplateId == null && templates.isNotEmpty) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) setState(() => _selectedTemplateId = templates.first['id']);
+                            });
+                          }
+                          return DropdownButtonFormField<String>(
+                            value: _selectedTemplateId,
+                            decoration: const InputDecoration(labelText: 'قالب المراسلة', prefixIcon: Icon(Icons.document_scanner, color: Colors.blueAccent)),
+                            dropdownColor: const Color(0xFF112240),
+                            items: templates.map((t) {
+                              return DropdownMenuItem<String>(
+                                value: t['id'] as String,
+                                child: Text(t['name'] as String, style: const TextStyle(color: Colors.white)),
+                              );
+                            }).toList(),
+                            onChanged: (val) => setState(() => _selectedTemplateId = val),
+                            validator: (v) => v == null ? 'الرجاء اختيار القالب' : null,
+                          );
+                        },
+                      ),
                       if (!widget.isExternalReply) ...[
                         Row(
                           children: [
@@ -394,13 +615,22 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
                       const Divider(color: Colors.white10),
                       const SizedBox(height: 16),
                       
-                      const Text('المحتوى والقالب', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+                      const Text('المحتوى', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
                       const SizedBox(height: 16),
-                      _buildTemplatesDropdown(),
-                      const SizedBox(height: 16),
-                      TextFormField(controller: _bodyController, maxLines: 8, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'نص المخاطبة (سيتم إدراجه في القالب)', prefixIcon: Icon(Icons.notes, color: Colors.blueAccent)), validator: (v) => v == null || v.isEmpty ? 'هذا الحقل مطلوب' : null),
-                      const SizedBox(height: 16),
-                      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.blue.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.blue.withValues(alpha: 0.2))), child: const Row(children: [Icon(Icons.info_outline, color: Colors.blue), SizedBox(width: 12), Expanded(child: Text('سيتم دمج هذا النص آلياً داخل قالب الـ Word الذي قمت باختياره لإنشاء المستند الرسمي النهائي.', style: TextStyle(color: Colors.blueAccent, height: 1.5)))])),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text('نص المخاطبة (يمكنك كتابة [الجدول] لتحديد مكان الجدول)', style: TextStyle(color: Colors.white70)),
+                          ),
+                          TextButton.icon(
+                            onPressed: _showTableDialog,
+                            icon: Icon(_tableData != null ? Icons.edit : Icons.table_chart, color: Colors.blueAccent),
+                            label: Text(_tableData != null ? 'تعديل الجدول' : 'إدراج جدول', style: const TextStyle(color: Colors.blueAccent)),
+                          ),
+                        ]
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(controller: _bodyController, maxLines: 8, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'النص', prefixIcon: Icon(Icons.notes, color: Colors.blueAccent)), validator: (v) => v == null || v.isEmpty ? 'هذا الحقل مطلوب' : null),
                       const SizedBox(height: 16),
                       Align(
                         alignment: Alignment.centerRight,
@@ -425,7 +655,7 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
                                   onDeleted: () => setState(() => _draftAttachments.remove(att)),
                                 )),
                               ..._selectedAttachments.map((file) {
-                                final fileName = file.path.split(Platform.pathSeparator).last;
+                                final fileName = file.name;
                                 return Chip(
                                   label: Text(fileName, style: const TextStyle(fontSize: 12)),
                                   deleteIcon: const Icon(Icons.close, size: 16),
@@ -526,47 +756,35 @@ class _CreateCommunicationPageState extends State<CreateCommunicationPage> {
   }
 
   Widget _buildUsersDropdown() {
-    return FutureBuilder<List<DocumentSnapshot>>(
+    return FutureBuilder<List<Map<String, dynamic>>>(
       future: _usersFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         final availableDocs = snapshot.data ?? [];
         return DropdownButtonFormField<String>(
-          initialValue: availableDocs.any((d) => d.id == _selectedTargetId) ? _selectedTargetId : null,
+          initialValue: availableDocs.any((d) => d['id'] == _selectedTargetId) ? _selectedTargetId : null,
           decoration: const InputDecoration(labelText: 'المستقبل', prefixIcon: Icon(Icons.person_search, color: Colors.blueAccent)),
           style: const TextStyle(color: Colors.white),
           dropdownColor: const Color(0xFF112240),
-          items: availableDocs.map((doc) {
-            final data = doc.data() as Map<String, dynamic>;
-            return DropdownMenuItem(value: doc.id, child: Text("${data['full_name']} (${data['dept_id']})"));
+          items: availableDocs.map((data) {
+            final id = data['id'];
+            final name = data['name'];
+            final dept = data['dept_id'];
+            final title = data['title'];
+            final isExternal = data['is_external'] ?? false;
+            
+            String displayTitle = '';
+            if (!isExternal && title != null) {
+              displayTitle = ' - ${TitleTranslator.translate(title)}';
+            }
+            
+            return DropdownMenuItem<String>(value: id, child: Text("$name$displayTitle ($dept)"));
           }).toList(),
           onChanged: (val) {
             if (val == null) return;
-            final doc = availableDocs.firstWhere((d) => d.id == val);
-            final data = doc.data() as Map<String, dynamic>;
-            setState(() { _selectedTargetId = val; _selectedTargetName = data['full_name']; _selectedTargetDeptId = data['dept_id']; });
+            final data = availableDocs.firstWhere((d) => d['id'] == val);
+            setState(() { _selectedTargetId = val; _selectedTargetName = data['name']; _selectedTargetDeptId = data['dept_id']; });
           },
-        );
-      },
-    );
-  }
-
-  Widget _buildTemplatesDropdown() {
-    return FutureBuilder<QuerySnapshot>(
-      future: _templatesFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        final docs = snapshot.data?.docs ?? [];
-        return DropdownButtonFormField<String>(
-          initialValue: docs.any((d) => d.id == _selectedTemplateId) ? _selectedTemplateId : null,
-          decoration: const InputDecoration(labelText: 'قالب الكليشة', prefixIcon: Icon(Icons.description_outlined, color: Colors.blueAccent)),
-          style: const TextStyle(color: Colors.white),
-          dropdownColor: const Color(0xFF112240),
-          items: docs.map((doc) {
-            final data = doc.data() as Map<String, dynamic>;
-            return DropdownMenuItem(value: doc.id, child: Text(data['template_name'] ?? 'قالب بدون اسم'));
-          }).toList(),
-          onChanged: (val) => setState(() => _selectedTemplateId = val),
         );
       },
     );

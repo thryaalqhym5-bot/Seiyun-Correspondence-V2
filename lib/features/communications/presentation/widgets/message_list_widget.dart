@@ -107,7 +107,7 @@ class _MessageListWidgetState extends State<MessageListWidget> {
                   )
                 : ListView.separated(
                     itemCount: filteredMessages.length,
-                    separatorBuilder: (_, __) => Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
+                    separatorBuilder: (_, _) => Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
                     itemBuilder: (context, index) {
                       final message = filteredMessages[index];
                       final isSelected = widget.selectedMessage?.id == message.id;

@@ -35,10 +35,9 @@ class _CollegeAddUserDialogState extends State<CollegeAddUserDialog> {
   }
 
   Future<void> _loadManagers() async {
-    // Only load managers from the same college (like Deans or Vice Deans)
+    // Load managers (Deans or Vice Deans or Heads of Departments)
     final snap = await FirebaseFirestore.instance
         .collection('users')
-        .where('college_ids', arrayContains: widget.collegeId)
         .where('administrative_title', whereIn: ['dean', 'vice_dean', 'vice_dean_academic', 'vice_dean_student', 'vice_dean_postgraduate', 'head_of_department'])
         .get();
     
@@ -48,7 +47,17 @@ class _CollegeAddUserDialogState extends State<CollegeAddUserDialog> {
           final data = doc.data();
           data['uid'] = doc.id;
           return data;
+        }).where((m) {
+          final mAffs = m['affiliations'] as List<dynamic>?;
+          if (mAffs != null) {
+            return mAffs.any((aff) => aff['college_id'] == widget.collegeId);
+          }
+          return m['college_ids']?.contains(widget.collegeId) ?? false;
         }).toList();
+
+        if (_managers.length == 1) {
+          selectedManagerId = _managers.first['uid'];
+        }
       });
     }
   }

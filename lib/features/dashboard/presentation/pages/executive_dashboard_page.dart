@@ -6,6 +6,7 @@ import '../../../../core/widgets/dashboard_layout.dart';
 import '../../../auth/presentation/pages/login_page.dart';
 import '../../../communications/presentation/pages/inbox_page.dart';
 import '../../../communications/presentation/pages/outbox_page.dart';
+import '../../../../features/communications/presentation/pages/manager_tasks_page.dart';
 import '../../../communications/presentation/pages/user_archive_page.dart';
 import '../../../communications/presentation/pages/circulars_page.dart';
 import '../../../communications/presentation/pages/global_tracking_page.dart';
@@ -16,9 +17,12 @@ import '../widgets/workspace_switcher_widget.dart';
 import '../../../../core/models/user_model.dart';
 import 'delegation_management_page.dart';
 import '../../../../core/services/communication_service.dart';
-import '../widgets/signature_setup_dialog.dart';
 import 'academic_vp_emails_page.dart';
 import '../widgets/profile_settings_dialog.dart';
+import '../../../../core/services/notification_service.dart';
+import '../../../../core/models/notification_model.dart';
+import '../../../../core/models/communication_model.dart';
+import '../../../communications/presentation/widgets/message_detail_widget.dart';
 
 class ExecutiveDashboardPage extends StatefulWidget {
   final String fullName;
@@ -72,7 +76,7 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
 
         int urgent = 0;
         int prepped = 0;
-        List<Map<String, dynamic>> urgents = [];
+        List<Map<String, dynamic>> urgentItems = [];
 
         for (var doc in inboxSnap.docs) {
           final data = doc.data();
@@ -81,13 +85,13 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
           final priority = data['priority'] ?? 'normal';
           if (priority == 'urgent' || priority == 'عاجل') {
             urgent++;
-            urgents.add(data);
+            urgentItems.add(data);
           } else {
             prepped++;
           }
         }
 
-        urgents.sort((a, b) {
+        urgentItems.sort((a, b) {
           final ta = a['created_at'] as Timestamp?;
           final tb = b['created_at'] as Timestamp?;
           if (ta == null && tb == null) return 0;
@@ -102,7 +106,7 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
             activeAffiliationIndex = savedIndex;
             urgentCount = urgent;
             preppedCount = prepped;
-            urgentCommunications = urgents.take(5).toList();
+            urgentCommunications = urgentItems.take(5).toList();
             isLoadingStats = false;
           });
         }
@@ -145,23 +149,25 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
       case 'الرئيسية':
         return _buildDashboardContent();
       case 'إنشاء مخاطبة':
-        return const CreateCommunicationPage();
+        return CreateCommunicationPage(key: ValueKey(activeAffiliationIndex));
       case 'صندوق الوارد':
-        return const InboxPage();
+        return InboxPage(key: ValueKey(activeAffiliationIndex));
       case 'مجهزة للاعتماد':
-        return const PendingApprovalsPage();
+        return PendingApprovalsPage(key: ValueKey(activeAffiliationIndex));
       case 'المراسلات الصادرة':
-        return const OutboxPage();
+        return OutboxPage(key: ValueKey(activeAffiliationIndex));
+      case 'متابعة التكليفات':
+        return ManagerTasksPage(key: ValueKey(activeAffiliationIndex));
       case 'التعاميم والقرارات':
-        return const CircularsPage();
+        return CircularsPage(key: ValueKey(activeAffiliationIndex));
       case 'الأرشيف الخاص':
-        return const UserArchivePage();
+        return UserArchivePage(key: ValueKey(activeAffiliationIndex));
       case 'تتبع شامل للمراسلات':
-        return const GlobalTrackingPage();
+        return GlobalTrackingPage(key: ValueKey(activeAffiliationIndex));
       case 'تفعيل إيميلات الأكاديميين':
-        return const AcademicVpEmailsPage();
+        return AcademicVpEmailsPage(key: ValueKey(activeAffiliationIndex));
       case 'إدارة التفويض والصلاحيات':
-        return const DelegationManagementPage();
+        return DelegationManagementPage(key: ValueKey(activeAffiliationIndex));
       default:
         return _buildDashboardContent();
     }
@@ -174,6 +180,7 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
       SidebarItem(title: 'صندوق الوارد', icon: Icons.inbox),
       SidebarItem(title: 'مجهزة للاعتماد', icon: Icons.checklist_rtl),
       SidebarItem(title: 'المراسلات الصادرة', icon: Icons.send),
+      SidebarItem(title: 'متابعة التكليفات', icon: Icons.assignment_turned_in_outlined),
       SidebarItem(title: 'التعاميم والقرارات', icon: Icons.campaign_outlined),
       SidebarItem(title: 'الأرشيف الخاص', icon: Icons.archive),
     ];
@@ -297,25 +304,98 @@ class _ExecutiveDashboardPageState extends State<ExecutiveDashboardPage> {
                   ),
                 ],
                 const SizedBox(width: 32),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: surfaceColor, shape: BoxShape.circle, border: Border.all(color: goldAccent.withValues(alpha: 0.3))),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(Icons.notifications_active, color: goldAccent, size: 24),
-                      if (urgentCount > 0)
-                        Positioned(
-                          right: -5,
-                          top: -5,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                            child: Text('$urgentCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                          ),
+                StreamBuilder<List<NotificationModel>>(
+                  stream: NotificationService().streamUnreadNotifications(FirebaseAuth.instance.currentUser?.uid ?? ''),
+                  builder: (context, snapshot) {
+                    final notifications = snapshot.data ?? [];
+                    final count = notifications.length;
+
+                    return PopupMenuButton<NotificationModel>(
+                      tooltip: 'التنبيهات',
+                      offset: const Offset(0, 50),
+                      icon: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: surfaceColor, shape: BoxShape.circle, border: Border.all(color: goldAccent.withValues(alpha: 0.3))),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(Icons.notifications_active, color: goldAccent, size: 24),
+                            if (count > 0)
+                              Positioned(
+                                right: -5,
+                                top: -5,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                                  child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
+                      ),
+                      itemBuilder: (context) {
+                        if (notifications.isEmpty) {
+                          return [const PopupMenuItem(enabled: false, child: Text('لا توجد تنبيهات'))];
+                        }
+                        return notifications.map((notif) {
+                          IconData icon = Icons.notifications;
+                          Color color = Colors.blueAccent;
+                          if (notif.title.contains('مرفوضة') || notif.title.contains('تعديل')) {
+                            icon = Icons.cancel;
+                            color = Colors.red;
+                          } else if (notif.title.contains('محالة') || notif.title.contains('خارجية')) {
+                            icon = Icons.forward;
+                            color = Colors.green;
+                          }
+
+                          return PopupMenuItem<NotificationModel>(
+                            value: notif,
+                            child: ListTile(
+                              leading: Icon(icon, color: color),
+                              title: Text(notif.title, style: const TextStyle(fontSize: 14)),
+                              subtitle: Text(notif.body, style: const TextStyle(fontSize: 12), maxLines: 2, overflow: TextOverflow.ellipsis),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          );
+                        }).toList();
+                      },
+                      onSelected: (notif) async {
+                        if (notif.id != null) {
+                          await NotificationService().markAsRead(notif.id!);
+                        }
+                        if (notif.relatedDocId != null) {
+                          final doc = await FirebaseFirestore.instance.collection('communications').doc(notif.relatedDocId).get();
+                          if (!mounted) return;
+                          if (doc.exists) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            final commModel = CommunicationModel.fromJson(data, doc.id);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => Scaffold(
+                                  backgroundColor: const Color(0xFF0A192F),
+                                  appBar: AppBar(
+                                    title: const Text('تفاصيل المراسلة'),
+                                    backgroundColor: const Color(0xFF112240),
+                                    centerTitle: true,
+                                  ),
+                                  body: MessageDetailWidget(
+                                    message: commModel,
+                                    emptyIcon: Icons.description,
+                                    emptyText: 'لا توجد تفاصيل',
+                                    accentColor: goldAccent,
+                                    isOutgoing: data['sender_id'] == FirebaseAuth.instance.currentUser?.uid,
+                                  ),
+                                ),
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('هذه المراسلة لم تعد موجودة')));
+                          }
+                        }
+                      },
+                    );
+                  },
                 ),
                 const SizedBox(width: 16),
                 Container(

@@ -17,14 +17,23 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    /// التحقق من أن المستخدم مشارك في المراسلة (مرسل أو مستقبل حالي أو ضمن المستلمين)
+    /// التحقق من أن المستخدم سكرتير لمدير معين
+    function isSecretaryForManager(managerId) {
+      return isAuthenticated() &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.administrative_title == 'secretary' &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.manager_id == managerId;
+    }
+
+    /// التحقق من أن المستخدم مشارك في المراسلة (مرسل أو مستقبل حالي أو ضمن المستلمين أو سكرتير للمستقبل)
     function isCommunicationParticipant(resourceData) {
       return isAuthenticated() && (
         resourceData.sender_id == request.auth.uid || 
         resourceData.current_rcv_id == request.auth.uid ||
         resourceData.target_id == request.auth.uid ||
         (resourceData.recipient_ids != null && request.auth.uid in resourceData.recipient_ids) ||
-        (resourceData.cc_ids != null && request.auth.uid in resourceData.cc_ids)
+        (resourceData.cc_ids != null && request.auth.uid in resourceData.cc_ids) ||
+        isSecretaryForManager(resourceData.current_rcv_id) ||
+        isSecretaryForManager(resourceData.target_id)
       );
     }
 
@@ -48,14 +57,11 @@ service cloud.firestore {
     // =====================================================
 
     match /users/{userId} {
-      // أي مستخدم مسجل يمكنه قراءة الملفات الشخصية (مطلوب للتوجيه)
       allow read: if isAuthenticated();
       
-      // الأدمن يفعل ما يشاء
-      allow create, delete: if isAdmin();
-      
-      // المستخدم الجديد يستطيع إنشاء ملفه الشخصي، شرط ألا يمنح نفسه صلاحية أدمن
-      allow create: if isOwner(userId) && request.resource.data.role != 'admin';
+      // المستخدم الجديد يستطيع إنشاء ملفه الشخصي، أو يمكن للأدمن إنشاء حساب للمستخدم
+      allow create: if (isOwner(userId) && request.resource.data.role != 'admin') || isAdmin();
+      allow delete: if isAdmin();
       
       // المستخدم يعدل ملفه الشخصي فقط، ويُمنع من تعديل الحقول الحساسة
       allow update: if isAdmin() || (
@@ -94,11 +100,15 @@ service cloud.firestore {
     // =====================================================
 
     match /communications/{commId} {
-      // القراءة: الإدارة العليا تقرأ كل شيء، أو المشاركون في المراسلة، أو التعاميم، أو السكرتير لصادر كليته
-      allow read: if isExecutive() ||
+      // القراءة: الإدارة العليا والأدمن يقرأ كل شيء، أو المشاركون في المراسلة، أو التعاميم، أو السكرتير لصادر كليته
+      allow read: if isExecutive() || isAdmin() ||
                      isCommunicationParticipant(resource.data) || 
                      (resource.data.is_circular == true && resource.data.status == 'published') ||
-                     (resource.data.is_external_outgoing == true && isCollegeSecretary(resource.data.sender_college_id));
+                     (resource.data.is_external_outgoing == true && isCollegeSecretary(resource.data.sender_college_id)) ||
+                     (resource.data.type == 'guest_request' && (resource.data.sender_id == request.auth.uid || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.administrative_title == 'secretary' || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.administrative_title == 'university_president')) ||
+                     (resource.data.sender_archive_folder_id != null) ||
+                     (resource.data.receiver_archive_folder_id != null) ||
+                     (resource.data.archive_folder_ids != null);
       
       // الإنشاء: مستخدم مسجل + sender_id يساوي uid الحالي
       allow create: if isAuthenticated() 
@@ -108,25 +118,30 @@ service cloud.firestore {
       allow update: if isAuthenticated() && (
         (
           (resource.data.current_rcv_id == request.auth.uid || resource.data.sender_id == request.auth.uid)
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['sender_id']) || resource.data.sender_id == request.auth.uid)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['sender_id']) || request.resource.data.sender_id == request.auth.uid)
         ) || (
           resource.data.is_external_outgoing == true && 
           isCollegeSecretary(resource.data.sender_college_id) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_at']) &&
           (request.resource.data.status == 'dispatched' || request.resource.data.status == 'archived')
+        ) || (
+          resource.data.type == 'guest_request' &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.administrative_title == 'secretary' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'secretary_comment', 'updated_at'])
         )
       );
       
-      // الحذف: المرسل فقط
-      allow delete: if isAuthenticated() && resource.data.sender_id == request.auth.uid;
+      // الحذف: المرسل فقط أو الأدمن
+      allow delete: if isAuthenticated() && (resource.data.sender_id == request.auth.uid || isAdmin());
 
       // سجل التتبع (Tracking Subcollection)
       match /tracking/{trackingId} {
-        allow read: if isExecutive() ||
+        allow read: if isExecutive() || isAdmin() ||
           isCommunicationParticipant(get(/databases/$(database)/documents/communications/$(commId)).data) ||
           (get(/databases/$(database)/documents/communications/$(commId)).data.is_circular == true && get(/databases/$(database)/documents/communications/$(commId)).data.status == 'published') ||
           (get(/databases/$(database)/documents/communications/$(commId)).data.is_external_outgoing == true && isCollegeSecretary(get(/databases/$(database)/documents/communications/$(commId)).data.sender_college_id));
         allow create: if isAuthenticated() && request.resource.data.from_id == request.auth.uid;
+        allow delete: if isAdmin();
       }
     }
 
@@ -145,8 +160,8 @@ service cloud.firestore {
                     resource.data.target_user_id == request.auth.uid &&
                     request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_read']);
       
-      // Users can delete their own notifications
-      allow delete: if isAuthenticated() && resource.data.target_user_id == request.auth.uid;
+      // Users can delete their own notifications, and Admin can delete any
+      allow delete: if isAuthenticated() && (resource.data.target_user_id == request.auth.uid || isAdmin());
     }
 
     // =====================================================

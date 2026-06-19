@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/services/communication_service.dart';
+import '../../../../core/utils/title_translator.dart';
 
 class ForwardDialog extends StatefulWidget {
   final Future<void> Function(String targetUserId, String targetName, String targetDeptId, String comment) onForward;
@@ -18,7 +18,7 @@ class _ForwardDialogState extends State<ForwardDialog> {
   bool _isLoadingUsers = true;
   bool _isSaving = false;
   
-  List<DocumentSnapshot> _users = [];
+  List<Map<String, dynamic>> _users = [];
   String? _selectedUserId;
   String? _selectedUserName;
   String? _selectedUserDeptId;
@@ -99,24 +99,23 @@ class _ForwardDialogState extends State<ForwardDialog> {
                         enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.blueAccent)),
                       ),
-                      items: _users.map((doc) {
-                        final data = doc.data() as Map<String, dynamic>;
-                        final id = doc.id;
-                        final name = data['full_name'] ?? 'مجهول';
-                        final title = data['administrative_title'] ?? 'staff';
-                        return DropdownMenuItem(
+                      items: _users.map((data) {
+                        final id = data['id'];
+                        final name = data['name'] ?? 'مجهول';
+                        final title = data['title'] ?? 'staff';
+                        final translatedTitle = TitleTranslator.translate(title);
+                        return DropdownMenuItem<String>(
                           value: id,
-                          child: Text('$name ($title)'),
+                          child: Text('$name ($translatedTitle)'),
                         );
                       }).toList(),
                       onChanged: (val) {
                         if (val == null) return;
-                        final selectedDoc = _users.firstWhere((doc) => doc.id == val);
-                        final data = selectedDoc.data() as Map<String, dynamic>;
+                        final selectedDoc = _users.firstWhere((doc) => doc['id'] == val);
                         setState(() {
                           _selectedUserId = val;
-                          _selectedUserName = data['full_name'] ?? 'مجهول';
-                          _selectedUserDeptId = data['dept_id'] ?? '';
+                          _selectedUserName = selectedDoc['name'] ?? 'مجهول';
+                          _selectedUserDeptId = selectedDoc['dept_id'] ?? '';
                         });
                       },
                       hint: const Text('اختر من القائمة...', style: TextStyle(color: Colors.white54)),

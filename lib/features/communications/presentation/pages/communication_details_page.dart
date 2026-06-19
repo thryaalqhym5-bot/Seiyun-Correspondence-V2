@@ -156,7 +156,7 @@ class _CommunicationDetailsPageState extends State<CommunicationDetailsPage> {
                 managerId,
                 managerName,
                 managerDept,
-                'ملخص من السكرتارية: ' + briefController.text.trim(),
+                'ملخص من السكرتارية: ${briefController.text.trim()}',
               );
               if (mounted) {
                 Navigator.pop(context);

@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'routing_service.dart';
 import 'notification_service.dart';
+import 'archive_service.dart';
+import 'delegation_service.dart';
 
 /// =====================================================
 /// CommunicationActionsService — إجراءات المراسلات
@@ -19,6 +21,7 @@ class CommunicationActionsService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final RoutingService _routing = RoutingService();
+  final ArchiveService _archiveService = ArchiveService();
 
   // =====================================================
   // المساعدات الداخلية (Private Helpers)
@@ -70,12 +73,10 @@ class CommunicationActionsService {
     required String fromStatus,
     required String toStatus,
     required String comment,
+    String? onBehalfOfId,
+    String? onBehalfOfName,
   }) async {
-    await _firestore
-        .collection('communications')
-        .doc(commId)
-        .collection('tracking')
-        .add({
+    final Map<String, dynamic> data = {
       'action': action,
       'from_id': fromId,
       'from_name': fromName,
@@ -85,7 +86,18 @@ class CommunicationActionsService {
       'to_status': toStatus,
       'comment': comment,
       'timestamp': FieldValue.serverTimestamp(),
-    });
+    };
+
+    if (onBehalfOfId != null && onBehalfOfName != null) {
+      data['on_behalf_of_id'] = onBehalfOfId;
+      data['on_behalf_of_name'] = onBehalfOfName;
+    }
+
+    await _firestore
+        .collection('communications')
+        .doc(commId)
+        .collection('tracking')
+        .add(data);
   }
 
   /// إرسال تنبيه للسكرتير عند اتخاذ إجراء على المراسلات الخارجية
@@ -152,6 +164,9 @@ class CommunicationActionsService {
       'read_at': FieldValue.serverTimestamp(),
     });
 
+    // إخفاء إشعارات هذه الرسالة لجميع الأطراف (العميد والسكرتير)
+    await NotificationService().dismissNotificationsForDocument(commId);
+
     final userName = await _getCurrentUserName(user.uid);
     await _addTrackingEntry(
       commId: commId,
@@ -196,12 +211,22 @@ class CommunicationActionsService {
 
     // جلب الحالة الحالية قبل التحديث
     final doc = await _firestore.collection('communications').doc(commId).get();
-    final oldStatus = (doc.data()?['status'] ?? '').toString();
+    final docData = doc.data() ?? {};
+    final oldStatus = (docData['status'] ?? '').toString();
+    final securityLevel = docData['security_level'] as String?;
+    
+    final oboContext = await DelegationService().getOnBehalfOfContext(docData, user.uid);
 
     final routingResult = await _routing.resolveRecipient(
       senderId: user.uid,
       selectedTargetId: targetUserId,
+      securityLevel: securityLevel,
     );
+
+    String? newReceiverFolderId;
+    if (targetDeptId.isNotEmpty && targetDeptId != 'group') {
+      newReceiverFolderId = await _archiveService.getIncomingFolderId(targetDeptId);
+    }
 
     await _firestore.collection('communications').doc(commId).update({
       'target_id': targetUserId,
@@ -209,9 +234,12 @@ class CommunicationActionsService {
       'target_dept_id': targetDeptId,
       'current_dept_id': targetDeptId,
       'current_rcv_id': routingResult.actualRecipientId,
+      'target_role': targetUserId.startsWith('ROLE:') ? targetUserId.split(':')[1] : null,
+      'target_college_id': targetUserId.startsWith('ROLE:') ? targetUserId.split(':')[3] : null,
       'manager_notes': comment,
       'status': routingResult.status,
       'is_read': false, // إعادة تعيين حالة القراءة للمستلم الجديد
+      if (newReceiverFolderId != null) 'archive_folder_ids': FieldValue.arrayUnion([newReceiverFolderId]),
       'updated_at': FieldValue.serverTimestamp(),
       'last_action_at': FieldValue.serverTimestamp(),
     });
@@ -226,6 +254,8 @@ class CommunicationActionsService {
       fromStatus: oldStatus,
       toStatus: 'forwarded',
       comment: comment.isNotEmpty ? comment : 'تمت إحالة المراسلة',
+      onBehalfOfId: oboContext?['id'],
+      onBehalfOfName: oboContext?['name'],
     );
 
     // ✅ إرسال تنبيه للمستلم الجديد
@@ -255,17 +285,35 @@ class CommunicationActionsService {
     await _requireCurrentRecipient(commId, user.uid);
 
     final doc = await _firestore.collection('communications').doc(commId).get();
-    final oldStatus = (doc.data()?['status'] ?? '').toString();
+    final docData = doc.data() ?? {};
+    final oldStatus = (docData['status'] ?? '').toString();
+    final securityLevel = docData['security_level'] as String?;
+    
+    final oboContext = await DelegationService().getOnBehalfOfContext(docData, user.uid);
+
+    final routingResult = await _routing.resolveRecipient(
+      senderId: user.uid,
+      selectedTargetId: targetUserId,
+      securityLevel: securityLevel,
+    );
+
+    String? newReceiverFolderId;
+    if (targetDeptId.isNotEmpty && targetDeptId != 'group') {
+      newReceiverFolderId = await _archiveService.getIncomingFolderId(targetDeptId);
+    }
 
     await _firestore.collection('communications').doc(commId).update({
       'target_id': targetUserId,
       'target_name': targetName,
       'target_dept_id': targetDeptId,
       'current_dept_id': targetDeptId,
-      'current_rcv_id': targetUserId, // ✅ الإصلاح الحرج
+      'current_rcv_id': routingResult.actualRecipientId,
+      'target_role': targetUserId.startsWith('ROLE:') ? targetUserId.split(':')[1] : null,
+      'target_college_id': targetUserId.startsWith('ROLE:') ? targetUserId.split(':')[3] : null,
       'manager_notes': comment,
       'status': 'forwarded',
       'is_read': false,
+      if (newReceiverFolderId != null) 'archive_folder_ids': FieldValue.arrayUnion([newReceiverFolderId]),
       'updated_at': FieldValue.serverTimestamp(),
       'last_action_at': FieldValue.serverTimestamp(),
     });
@@ -280,6 +328,8 @@ class CommunicationActionsService {
       fromStatus: oldStatus,
       toStatus: 'forwarded',
       comment: comment.isNotEmpty ? comment : 'تمت إحالة المراسلة الخارجية',
+      onBehalfOfId: oboContext?['id'],
+      onBehalfOfName: oboContext?['name'],
     );
 
     // ✅ إرسال تنبيه للمستلم
@@ -291,8 +341,7 @@ class CommunicationActionsService {
       relatedDocId: commId,
     );
 
-    final securityLevel = (doc.data()?['security_level'] ?? 'normal').toString();
-    await _notifySecretaryOfExternalAction(user.uid, userName, commId, securityLevel, 'إحالة');
+    await _notifySecretaryOfExternalAction(user.uid, userName, commId, securityLevel ?? 'normal', 'إحالة');
   }
 
   // =====================================================
@@ -405,6 +454,8 @@ class CommunicationActionsService {
     final senderId = (data['sender_id'] ?? '').toString();
     final senderName = (data['sender_name'] ?? '').toString();
 
+    final oboContext = await DelegationService().getOnBehalfOfContext(data, user.uid);
+
     await _firestore.collection('communications').doc(commId).update({
       'status': 'rejected',
       'manager_notes': reason,
@@ -424,6 +475,8 @@ class CommunicationActionsService {
       fromStatus: oldStatus,
       toStatus: 'rejected',
       comment: 'تم رفض المراسلة: $reason',
+      onBehalfOfId: oboContext?['id'],
+      onBehalfOfName: oboContext?['name'],
     );
 
     // ✅ إرسال تنبيه بالرفض
@@ -447,7 +500,10 @@ class CommunicationActionsService {
     await _requireCurrentRecipient(commId, user.uid);
 
     final doc = await _firestore.collection('communications').doc(commId).get();
-    final oldStatus = (doc.data()?['status'] ?? '').toString();
+    final docData = doc.data() ?? {};
+    final oldStatus = (docData['status'] ?? '').toString();
+
+    final oboContext = await DelegationService().getOnBehalfOfContext(docData, user.uid);
 
     await _firestore.collection('communications').doc(commId).update({
       'status': 'مؤرشف',
@@ -468,6 +524,8 @@ class CommunicationActionsService {
       fromStatus: oldStatus,
       toStatus: 'مؤرشف',
       comment: 'تمت أرشفة المراسلة',
+      onBehalfOfId: oboContext?['id'],
+      onBehalfOfName: oboContext?['name'],
     );
   }
 

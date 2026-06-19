@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/models/communication_model.dart';
 import '../../../../core/services/delegation_service.dart';
 
@@ -42,17 +43,49 @@ class CommunicationsRepository {
     });
   }
 
-  Stream<List<CommunicationModel>> getInboxStream() {
+  Stream<List<CommunicationModel>> getInboxStream() async* {
     final user = _auth.currentUser;
-    if (user == null) return const Stream.empty();
+    if (user == null) {
+      yield [];
+      return;
+    }
 
-    return _firestore
+    final userDoc = await _firestore.collection('users').doc(user.uid).get();
+    final userData = userDoc.data() ?? {};
+    
+    List<String> targetIds = [user.uid];
+    if (userData['administrative_title'] == 'secretary' && userData['manager_id'] != null) {
+      targetIds.add(userData['manager_id']);
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    int savedIndex = prefs.getInt('active_affiliation_${user.uid}') ?? 0;
+    String activeRole = userData['administrative_title'] ?? 'staff';
+    if (userData['affiliations'] != null) {
+      final affs = List.from(userData['affiliations']);
+      if (savedIndex < affs.length) {
+        activeRole = affs[savedIndex]['administrative_title'] ?? 'staff';
+      }
+    }
+
+    yield* _firestore
         .collection('communications')
-        .where('current_rcv_id', isEqualTo: user.uid)
+        .where('current_rcv_id', whereIn: targetIds)
         .where('status', whereIn: ['sent', 'pending', 'قيد المعالجة', 'قيد الانتظار', ''])
         .snapshots()
         .map((snapshot) {
-      final docs = snapshot.docs.map((doc) => CommunicationModel.fromJson(doc.data(), doc.id)).toList();
+      var docs = snapshot.docs.map((doc) => CommunicationModel.fromJson(doc.data(), doc.id)).toList();
+      docs = docs.where((d) => d.type != 'draft_request').toList();
+      docs = docs.where((d) => d.targetRole == null || d.targetRole == activeRole).toList();
+      
+      // إخفاء المعاملات "سرية جداً" عن السكرتير إذا كانت موجهة للمدير
+      docs = docs.where((d) {
+        if (d.securityLevel == 'سري جداً' && d.currentRcvId != user.uid) {
+          return false;
+        }
+        return true;
+      }).toList();
+
       docs.sort((a, b) {
         final dateA = a.createdAt ?? DateTime.now();
         final dateB = b.createdAt ?? DateTime.now();
@@ -82,11 +115,27 @@ class CommunicationsRepository {
     });
   }
 
-  Stream<List<CommunicationModel>> getOutboxStream() {
+  Stream<List<CommunicationModel>> getOutboxStream() async* {
     final user = _auth.currentUser;
-    if (user == null) return const Stream.empty();
+    if (user == null) {
+      yield [];
+      return;
+    }
 
-    return _firestore
+    final userDoc = await _firestore.collection('users').doc(user.uid).get();
+    final userData = userDoc.data() ?? {};
+
+    final prefs = await SharedPreferences.getInstance();
+    int savedIndex = prefs.getInt('active_affiliation_${user.uid}') ?? 0;
+    String activeRole = userData['administrative_title'] ?? 'staff';
+    if (userData['affiliations'] != null) {
+      final affs = List.from(userData['affiliations']);
+      if (savedIndex < affs.length) {
+        activeRole = affs[savedIndex]['administrative_title'] ?? 'staff';
+      }
+    }
+
+    yield* _firestore
         .collection('communications')
         .where('sender_id', isEqualTo: user.uid)
         .snapshots()
@@ -98,7 +147,9 @@ class CommunicationsRepository {
           doc.status != 'archived' && 
           doc.status != 'rejected' &&
           doc.status != 'completed' &&
-          doc.isExternal != true
+          doc.type != 'draft_request' &&
+          doc.isExternal != true &&
+          (doc.senderRole == null || doc.senderRole == activeRole)
       ).toList();
       
       filteredDocs.sort((a, b) {
@@ -172,20 +223,77 @@ class CommunicationsRepository {
     });
   }
 
-  Stream<List<CommunicationModel>> getExternalInboxStream() {
+  Stream<List<CommunicationModel>> getSecretaryTasksStream() {
+    final user = _auth.currentUser;
+    if (user == null) return const Stream.empty();
+
+    return _firestore
+        .collection('communications')
+        .where('sender_id', isEqualTo: user.uid)
+        .where('type', isEqualTo: 'draft_request')
+        .snapshots()
+        .map((snapshot) {
+      final docs = snapshot.docs.map((doc) => CommunicationModel.fromJson(doc.data(), doc.id)).toList();
+      docs.sort((a, b) {
+        final dateA = a.createdAt ?? DateTime.now();
+        final dateB = b.createdAt ?? DateTime.now();
+        return dateB.compareTo(dateA);
+      });
+      return docs;
+    });
+  }
+
+  Stream<List<CommunicationModel>> getManagerSentTasksStream() {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     return _firestore
         .collection('communications')
         .where('target_id', isEqualTo: user.uid)
+        .where('type', isEqualTo: 'draft_request')
+        .snapshots()
+        .map((snapshot) {
+      final docs = snapshot.docs.map((doc) => CommunicationModel.fromJson(doc.data(), doc.id)).toList();
+      docs.sort((a, b) {
+        final dateA = a.createdAt ?? DateTime.now();
+        final dateB = b.createdAt ?? DateTime.now();
+        return dateB.compareTo(dateA);
+      });
+      return docs;
+    });
+  }
+
+  Stream<List<CommunicationModel>> getExternalInboxStream() async* {
+    final user = _auth.currentUser;
+    if (user == null) {
+      yield [];
+      return;
+    }
+
+    final userDoc = await _firestore.collection('users').doc(user.uid).get();
+    final userData = userDoc.data() ?? {};
+    
+    final prefs = await SharedPreferences.getInstance();
+    int savedIndex = prefs.getInt('active_affiliation_${user.uid}') ?? 0;
+    String activeRole = userData['administrative_title'] ?? 'staff';
+    if (userData['affiliations'] != null) {
+      final affs = List.from(userData['affiliations']);
+      if (savedIndex < affs.length) {
+        activeRole = affs[savedIndex]['administrative_title'] ?? 'staff';
+      }
+    }
+
+    yield* _firestore
+        .collection('communications')
+        .where('current_rcv_id', isEqualTo: user.uid)
         .snapshots()
         .map((snapshot) {
       final docs = snapshot.docs
           .map((doc) => CommunicationModel.fromJson(doc.data(), doc.id))
           .where((model) => 
               model.isExternal == true && 
-              !['published', 'forwarded', 'replied', 'مؤرشف', 'acknowledged', 'external_reviewed', 'archived', 'completed'].contains(model.status))
+              (!['published', 'forwarded', 'replied', 'مؤرشف', 'acknowledged', 'external_reviewed', 'archived', 'completed'].contains(model.status) || model.isReadByDean == false) &&
+              (model.targetRole == null || model.targetRole == activeRole))
           .toList();
       docs.sort((a, b) {
         final dateA = a.createdAt ?? DateTime.now();
@@ -202,7 +310,7 @@ class CommunicationsRepository {
     
     return _firestore
         .collection('communications')
-        .where('target_id', isEqualTo: user.uid)
+        .where('current_rcv_id', isEqualTo: user.uid)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs.where((doc) {

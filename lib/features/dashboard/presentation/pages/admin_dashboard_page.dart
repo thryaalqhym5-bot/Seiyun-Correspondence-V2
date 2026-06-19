@@ -12,8 +12,6 @@ import 'admin_archive_management_page.dart';
 import '../../../../core/widgets/dashboard_layout.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/models/user_model.dart';
-import '../widgets/add_user_dialog.dart';
-import '../widgets/edit_user_dialog.dart';
 import '../widgets/profile_settings_dialog.dart';
 
 class AdminDashboardPage extends StatefulWidget {
@@ -114,9 +112,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         for (var doc in comms.docs) {
           final data = doc.data();
           try {
-            final url = data['generated_docx_url']?.toString() ?? '';
+            final url = data['generated_pdf_url']?.toString() ?? '';
             if (url.isNotEmpty && url.startsWith('http')) {
               await FirebaseStorage.instance.refFromURL(url).delete();
+            }
+            final docxUrl = data['generated_docx_url']?.toString() ?? '';
+            if (docxUrl.isNotEmpty && docxUrl.startsWith('http')) {
+              await FirebaseStorage.instance.refFromURL(docxUrl).delete();
+            }
+            if (data['attachments'] != null) {
+              final attachments = data['attachments'] as List;
+              for (var att in attachments) {
+                final attUrl = att['url']?.toString() ?? '';
+                if (attUrl.isNotEmpty && attUrl.startsWith('http')) {
+                  await FirebaseStorage.instance.refFromURL(attUrl).delete();
+                }
+              }
             }
           } catch (e) {}
 
@@ -143,6 +154,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           for (var folder in folders.docs) {
             batch.update(folder.reference, {'current_sequence': 0});
             operationCount++;
+          }
+        } catch (e) {}
+
+        // مسح جميع الإشعارات
+        try {
+          final notifs = await FirebaseFirestore.instance.collection('notifications').get();
+          for (var nDoc in notifs.docs) {
+            batch.delete(nDoc.reference);
+            operationCount++;
+            if (operationCount >= 400) {
+              await batch.commit();
+              operationCount = 0;
+            }
+          }
+        } catch (e) {}
+
+        // مسح حائط التذكيرات
+        try {
+          final reminders = await FirebaseFirestore.instance.collection('user_reminders').get();
+          for (var rDoc in reminders.docs) {
+            batch.delete(rDoc.reference);
+            operationCount++;
+            if (operationCount >= 400) {
+              await batch.commit();
+              operationCount = 0;
+            }
           }
         } catch (e) {}
 
@@ -318,22 +355,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ],
         ),
       ),
-    );
-  }
-
-
-
-  Widget _buildStatsRow() {
-    return Row(
-      children: [
-        Expanded(child: _StatCard(title: 'المستخدمين', value: isLoadingStats ? '...' : '$usersCount', icon: Icons.people, color: Colors.blueAccent)),
-        const SizedBox(width: 24),
-        Expanded(child: _StatCard(title: 'الكليات', value: isLoadingStats ? '...' : '$collegesCount', icon: Icons.account_balance, color: Colors.orangeAccent)),
-        const SizedBox(width: 24),
-        const Expanded(child: _StatCard(title: 'القوالب', value: 'نشط', icon: Icons.file_copy, color: Colors.purpleAccent)),
-        const SizedBox(width: 24),
-        const Expanded(child: _StatCard(title: 'التنبيهات', value: '0', icon: Icons.notifications_active, color: Colors.greenAccent)),
-      ],
     );
   }
 

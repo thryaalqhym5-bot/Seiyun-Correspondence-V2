@@ -151,12 +151,12 @@ class UserService {
       'administrative_titles': adminTitles,
       'role': selectedRole,
       'is_active': isActive,
-      if (managerId != null) 'manager_id': managerId,
+      'manager_id': ?managerId,
     });
 
     // 2. البحث عن وثيقة المستخدم في جدول users
     final allowedSnap = await allowedUserRef.get();
-    final allowedData = allowedSnap.data() as Map<String, dynamic>?;
+    final allowedData = allowedSnap.data();
     final emailsList = List<String>.from(allowedData?['emails'] ?? [docId]);
     if (!emailsList.contains(docId)) emailsList.add(docId);
 
@@ -177,7 +177,7 @@ class UserService {
         'role': selectedRole,
         'is_active': isActive,
         'updated_at': FieldValue.serverTimestamp(),
-        if (managerId != null) 'manager_id': managerId,
+        'manager_id': ?managerId,
       };
       if (newPassword != null && newPassword.isNotEmpty) {
         updateData['pin'] = sha256.convert(utf8.encode(newPassword)).toString();
@@ -206,10 +206,7 @@ class UserService {
       batch.update(userRef, {'is_active': newStatus, 'updated_at': FieldValue.serverTimestamp()});
     }
 
-    await batch.commit();
-  }
-
-  /// حذف مستخدم
+  /// حذف مستخدم والبيانات الشخصية المؤقتة (مع الاحتفاظ بالمراسلات للأمان الإداري)
   Future<void> deleteUser(String email) async {
     await _requireAdmin();
     final batch = _firestore.batch();
@@ -219,12 +216,28 @@ class UserService {
 
     final usersQuery = await _firestore.collection('users').where('email', isEqualTo: email).get();
     if (usersQuery.docs.isNotEmpty) {
-      final userRef = _firestore.collection('users').doc(usersQuery.docs.first.id);
-      batch.delete(userRef);
-      // تنبيه: الحذف الفعلي من FirebaseAuth يحتاج Admin SDK، 
-      // لذلك نكتفي بحذفه من الـ DB وسيفقد القدرة على الوصول.
-    }
+      final userDoc = usersQuery.docs.first;
+      final uid = userDoc.id;
 
-    await batch.commit();
+      // حذف الإشعارات الشخصية الخاصة بالمستخدم
+      final notifsSnap = await userDoc.reference.collection('notifications').get();
+      for (var doc in notifsSnap.docs) {
+        batch.delete(doc.reference);
+      }
+
+      batch.delete(userDoc.reference);
+      await batch.commit();
+
+      // حذف التنبيهات الجدارية الشخصية الخاصة بالمستخدم (ليست سجلات رسمية)
+      final remindersSnap = await _firestore.collection('user_reminders').where('user_id', isEqualTo: uid).get();
+      for (var doc in remindersSnap.docs) {
+        await doc.reference.delete();
+      }
+      
+      // ملاحظة: تم التراجع عن حذف المراسلات الصادرة والواردة 
+      // للحفاظ على السجلات الإدارية ومنع أي خلل أمني في التوثيق.
+    } else {
+      await batch.commit();
+    }
   }
 }

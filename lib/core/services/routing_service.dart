@@ -1,44 +1,55 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// خدمة توجيه المراسلات (Routing)
-/// مسؤولة عن: تحديد المستقبل الفعلي (سكرتير ↔ عميد) + التحقق من الصلاحيات
+class RoutingResult {
+  final String actualRecipientId;
+  final String status;
+
+  RoutingResult({
+    required this.actualRecipientId,
+    required this.status,
+  });
+}
+
 class RoutingService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  /// تحديد المستقبل الفعلي بناءً على دور المرسل والمستقبل
-  /// سكرتير يرسل ← يوجه لمديره أولاً (pending_approval)
-  /// غير سكرتير يرسل ← يبحث عن سكرتير المستقبل ويوجه إليه
   Future<RoutingResult> resolveRecipient({
     required String senderId,
     required String selectedTargetId,
+    String? securityLevel,
   }) async {
+    String actualRecipientId = selectedTargetId;
+    String status = 'sent';
+
+    if (selectedTargetId.startsWith('ROLE:')) {
+      final parts = selectedTargetId.split(':');
+      final role = parts[1];
+      final col = parts.length > 3 ? parts[3] : '';
+      
+      Query q = _firestore.collection('users').where('administrative_title', isEqualTo: role);
+      if (col.isNotEmpty && col != 'null' && col != 'university') {
+        q = q.where('college_id', isEqualTo: col);
+      }
+      final snap = await q.limit(1).get();
+      if (snap.docs.isNotEmpty) {
+        actualRecipientId = snap.docs.first.id;
+      } else {
+        throw 'لم يتم العثور على حساب مسجل لهذا المنصب حالياً';
+      }
+    }
+
     final userDoc = await _firestore.collection('users').doc(senderId).get();
     if (!userDoc.exists) throw 'بيانات المرسل غير موجودة';
     final userData = userDoc.data()!;
 
-    String actualRecipientId = selectedTargetId;
-    String status = 'sent';
-
     if (userData['administrative_title'] == 'secretary') {
-      actualRecipientId = userData['manager_id'] ?? selectedTargetId;
+      actualRecipientId = userData['manager_id'] ?? actualRecipientId;
       status = 'pending_approval';
-    } else {
-      final secQuery = await _firestore
-          .collection('users')
-          .where('administrative_title', isEqualTo: 'secretary')
-          .where('manager_id', isEqualTo: selectedTargetId)
-          .limit(1)
-          .get();
-
-      if (secQuery.docs.isNotEmpty) {
-        actualRecipientId = secQuery.docs.first.id;
-        status = 'sent';
-      }
     }
 
-    // تحقق من التفويض بشكل متسلسل (Recursive) مع منع الحلقات المفرغة (Infinite Loops)
     final now = DateTime.now();
     Set<String> visitedIds = {actualRecipientId};
     bool delegationFound = true;
@@ -55,14 +66,22 @@ class RoutingService {
         final data = doc.data();
         final startDate = (data['start_date'] as Timestamp?)?.toDate();
         final endDate = (data['end_date'] as Timestamp?)?.toDate();
+        final scope = data['scope'] as String? ?? 'full';
+
         if (startDate != null && endDate != null) {
           if (now.isAfter(startDate) && now.isBefore(endDate)) {
+            // حماية المراسلات السرية
+            if (securityLevel == 'top_secret' && scope != 'full') {
+              // لا تمرر المراسلة للمفوض إليه، وتجاوز التوجيه
+              continue;
+            }
+
             final nextDelegatee = data['delegatee_id'] as String?;
             if (nextDelegatee != null && !visitedIds.contains(nextDelegatee)) {
               actualRecipientId = nextDelegatee;
               visitedIds.add(actualRecipientId);
               delegationFound = true;
-              break; // إعادة فحص التفويضات للشخص الجديد
+              break; // exit for loop to re-query for the new recipient
             }
           }
         }
@@ -75,8 +94,7 @@ class RoutingService {
     );
   }
 
-  /// جلب المستخدمين المسموح بمراسلتهم بناءً على المنصب والصلاحيات
-  Future<List<DocumentSnapshot>> fetchAllowedTargets() async {
+  Future<List<Map<String, dynamic>>> fetchStructuredTargets() async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return [];
 
@@ -84,16 +102,25 @@ class RoutingService {
     if (!userDoc.exists) return [];
 
     final userData = userDoc.data()!;
+    final prefs = await SharedPreferences.getInstance();
+    int savedIndex = prefs.getInt('active_affiliation_$uid') ?? 0;
+    
     String title = userData['administrative_title'] ?? 'staff';
     String collegeId = userData['college_id'] ?? '';
     String deptId = userData['dept_id'] ?? '';
 
+    if (userData['affiliations'] != null) {
+      final affs = List.from(userData['affiliations']);
+      if (savedIndex < affs.length) {
+        title = affs[savedIndex]['administrative_title'] ?? 'staff';
+        collegeId = affs[savedIndex]['college_id'] ?? '';
+        deptId = affs[savedIndex]['dept_id'] ?? '';
+      }
+    }
+
     String? managerEmail;
     if (title == 'secretary' && userData['manager_id'] != null) {
-      final managerDoc = await _firestore
-          .collection('users')
-          .doc(userData['manager_id'])
-          .get();
+      final managerDoc = await _firestore.collection('users').doc(userData['manager_id']).get();
       if (managerDoc.exists) {
         final mData = managerDoc.data()!;
         title = mData['administrative_title'] ?? title;
@@ -103,62 +130,92 @@ class RoutingService {
       }
     }
 
-    final snapshot = await _firestore.collection('allowed_users').get();
-    final allUsers = snapshot.docs;
+    final List<Map<String, dynamic>> results = [];
+    final snapshot = await _firestore.collection('users').get();
+    final allUsersData = snapshot.docs
+        .where((d) => d.data()['is_active'] == true && d.data()['role'] != 'guest')
+        .map((d) => {'uid': d.id, ...d.data()})
+        .toList();
 
-    return allUsers.where((doc) {
-      if (doc.id.toLowerCase() == _auth.currentUser?.email?.toLowerCase()) return false;
-      if (managerEmail != null && doc.id.toLowerCase() == managerEmail.toLowerCase()) return false;
+    List<Map<String, dynamic>> internalTargets = [];
+    Set<String> externalRoles = {};
 
-      final data = doc.data();
-      String targetTitle = data['administrative_title'] ?? 'staff';
-      final targetSecTitle = data['secondary_administrative_title'] ?? 'none';
-      if (targetTitle == 'staff' && targetSecTitle != 'none') {
-        targetTitle = targetSecTitle;
-      }
-      final targetCollegeId = data['college_id'] ?? '';
-      final targetDeptId = data['dept_id'] ?? '';
-      final targetRole = data['role'] ?? 'staff';
+    if (title == 'staff' || title == 'none') {
+      internalTargets.addAll(allUsersData.where((u) => u['administrative_title'] == 'head_of_department' && u['dept_id'] == deptId));
+    } else if (title == 'head_of_department') {
+      internalTargets.addAll(allUsersData.where((u) => u['college_id'] == collegeId && (
+        u['administrative_title'] == 'dean' || 
+        u['administrative_title'] == 'college_secretary' || 
+        u['administrative_title'].toString().startsWith('vice_dean')
+      )));
+    } else if (title.startsWith('vice_dean') || title == 'college_secretary') {
+      internalTargets.addAll(allUsersData.where((u) => u['college_id'] == collegeId));
+    } else if (title == 'dean' || title == 'general_director' || title == 'center_director') {
+      internalTargets.addAll(allUsersData.where((u) => u['college_id'] == collegeId));
+      externalRoles.addAll(['dean', 'center_director', 'general_director', 'university_president', 'university_vp', 'general_secretary']);
+    } else if (title == 'university_vp') {
+      externalRoles.addAll(['dean', 'center_director', 'general_director', 'university_vp', 'university_president', 'general_secretary']);
+    } else if (title == 'university_president') {
+      externalRoles.addAll(['dean', 'center_director', 'general_director', 'university_vp', 'general_secretary']);
+      internalTargets.addAll(allUsersData);
+    } else if (title == 'admin') {
+      internalTargets.addAll(allUsersData);
+    }
 
-      if (targetRole == 'admin') return false;
-
-      final deanRoles = ['dean', 'vice_dean', 'vice_dean_student', 'vice_dean_academic', 'vice_dean_postgraduate', 'center_director', 'vice_director', 'general_director', 'university_vp', 'general_secretary'];
+    // Add internals
+    final Set<String> addedUids = {};
+    for (var u in internalTargets) {
+      if (u['uid'] == uid) continue;
+      if (managerEmail != null && u['email'] == managerEmail) continue;
       
-      if (title == 'university_president') {
-        return true;
-      } else if (title == 'dean' || title == 'general_director' || title == 'center_director') {
-        // Deans can send to President, VPs, other Deans, and their own college management
-        if (targetTitle == 'university_president' || targetTitle == 'university_vp' || targetTitle == 'university_vp_academic') return true;
-        if (targetTitle == 'dean' || targetTitle == 'general_director' || targetTitle == 'center_director') return true;
-        if (targetCollegeId == collegeId && (targetTitle.startsWith('vice_dean') || targetTitle == 'head_of_department' || targetTitle == 'college_secretary')) return true;
-        return false;
-      } else if (title.startsWith('vice_dean') || title == 'vice_director' || title == 'college_secretary') {
-        // Vice Deans / College Secretary can only send to their own Dean, peers, and HoDs in the SAME college
-        if (targetCollegeId == collegeId) {
-          if (targetTitle == 'dean' || targetTitle == 'center_director' || targetTitle == 'general_director') return true;
-          if (targetTitle.startsWith('vice_dean') || targetTitle == 'college_secretary') return true;
-          if (targetTitle == 'head_of_department') return true;
+      // لا تعرض السكرتارية في القائمة لأن النظام يوجه الرسائل لهم تلقائياً عند مراسلة مدرائهم
+      final t = u['administrative_title'];
+      if (t == 'secretary' || t == 'college_secretary') continue;
+
+      if (addedUids.contains(u['uid'])) continue;
+      addedUids.add(u['uid']);
+      
+      results.add({
+        'id': u['uid'],
+        'name': u['full_name'] ?? 'مجهول',
+        'dept_id': u['dept_id'] ?? '',
+        'is_external': false,
+        'title': t ?? 'staff',
+      });
+    }
+
+    // Add externals
+    if (externalRoles.isNotEmpty) {
+      final collegesSnap = await _firestore.collection('colleges').get();
+      for (var doc in collegesSnap.docs) {
+        final cName = doc.data()['name'] ?? doc.id;
+        final cType = doc.data()['type'] ?? 'college';
+        
+        if (externalRoles.contains('dean') && cType == 'college') {
+          results.add({'id': 'ROLE:dean:COLLEGE:${doc.id}', 'name': 'عميد $cName', 'is_external': true, 'dept_id': cName});
         }
-        return false;
-      } else if (title == 'head_of_department') {
-        // HoD can send to their Dean/Vice Deans, other HoDs in same college, and their own department staff
-        if (targetCollegeId == collegeId && (targetTitle == 'dean' || targetTitle.startsWith('vice_dean') || targetTitle == 'head_of_department' || targetTitle == 'college_secretary')) return true;
-        if (targetTitle == 'staff' && targetDeptId == deptId) return true;
-        return false;
-      } else {
-        // Staff can only send to their own HoD
-        if (targetTitle == 'head_of_department' && targetDeptId == deptId) return true;
-        return false;
+        if (externalRoles.contains('center_director') && cType == 'center') {
+          results.add({'id': 'ROLE:center_director:COLLEGE:${doc.id}', 'name': 'مدير $cName', 'is_external': true, 'dept_id': cName});
+        }
+        if (externalRoles.contains('general_director') && cType == 'administration') {
+          results.add({'id': 'ROLE:general_director:COLLEGE:${doc.id}', 'name': 'مدير عام $cName', 'is_external': true, 'dept_id': cName});
+        }
       }
-    }).toList();
+
+      if (externalRoles.contains('university_president')) {
+        results.add({'id': 'ROLE:university_president:COLLEGE:university', 'name': 'رئيس الجامعة', 'is_external': true, 'dept_id': 'الرئاسة'});
+      }
+      if (externalRoles.contains('general_secretary')) {
+        results.add({'id': 'ROLE:general_secretary:COLLEGE:university', 'name': 'أمين عام الجامعة', 'is_external': true, 'dept_id': 'الرئاسة'});
+      }
+      if (externalRoles.contains('university_vp')) {
+        final vps = allUsersData.where((u) => u['administrative_title'] == 'university_vp');
+        for (var vp in vps) {
+          results.add({'id': vp['uid'], 'name': 'نائب رئيس الجامعة - ${vp['full_name'] ?? ''}', 'is_external': true, 'dept_id': 'الرئاسة'});
+        }
+      }
+    }
+
+    return results;
   }
-
-}
-
-/// نتيجة التوجيه: المستقبل الفعلي + حالة المراسلة
-class RoutingResult {
-  final String actualRecipientId;
-  final String status;
-
-  RoutingResult({required this.actualRecipientId, required this.status});
 }

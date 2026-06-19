@@ -1,10 +1,11 @@
-import 'dart:io';
+import 'package:universal_io/io.dart';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:http/http.dart' as http;
 
 class TemplateService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -15,33 +16,44 @@ class TemplateService {
   /// تم استخدام REST API لتجنب مشكلة تجميد المكتبة الرسمية على بيئة Windows
   Future<String?> uploadFile(PlatformFile file, String folderPath) async {
     try {
-      if (file.path == null) return null;
+      if (file.path == null && file.bytes == null) return null;
       final extension = file.name.split('.').last;
       final safeFileName = '${DateTime.now().millisecondsSinceEpoch}.$extension';
       final pathName = '$folderPath/$safeFileName';
 
-      final bytes = await File(file.path!).readAsBytes();
+      final bytes = file.bytes ?? await File(file.path!).readAsBytes();
 
       final bucket = _storage.bucket;
       final url = Uri.parse(
           'https://firebasestorage.googleapis.com/v0/b/$bucket/o?name=${Uri.encodeQueryComponent(pathName)}');
 
-      final client = HttpClient();
-      final request = await client.postUrl(url);
-
+      final headers = <String, String>{};
       final idToken = await _auth.currentUser?.getIdToken();
       if (idToken != null) {
-        request.headers.add('Authorization', 'Bearer $idToken');
+        headers['Authorization'] = 'Bearer $idToken';
       }
 
-      final contentType = extension.toLowerCase() == 'pdf'
-          ? 'application/pdf'
-          : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-      request.headers.add('Content-Type', contentType);
-      request.add(bytes);
+      String contentType = 'application/octet-stream';
+      final ext = extension.toLowerCase();
+      if (ext == 'pdf') {
+        contentType = 'application/pdf';
+      } else if (ext == 'png') {
+        contentType = 'image/png';
+      } else if (ext == 'jpg' || ext == 'jpeg') {
+        contentType = 'image/jpeg';
+      } else if (ext == 'docx') {
+        contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      } else if (ext == 'doc') {
+        contentType = 'application/msword';
+      }
+      headers['Content-Type'] = contentType;
 
-      final response = await request.close();
-      final responseBody = await response.transform(utf8.decoder).join();
+      final response = await http.post(
+        url,
+        headers: headers,
+        body: bytes,
+      );
+      final responseBody = response.body;
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(responseBody);
@@ -49,14 +61,14 @@ class TemplateService {
         return 'https://firebasestorage.googleapis.com/v0/b/$bucket/o/${Uri.encodeComponent(pathName)}?alt=media&token=$token';
       } else {
         debugPrint('REST Upload failed: ${response.statusCode} - $responseBody');
-        return null;
+        throw Exception('فشل الرفع للسيرفر (كود ${response.statusCode}): $responseBody');
       }
     } on FileSystemException catch (e) {
       debugPrint('File is locked: $e');
       throw Exception('عذراً، يجب إغلاق الملف من برنامج Word أو الـ PDF قبل محاولة رفعه!');
     } catch (e) {
       debugPrint('Error uploading file: $e');
-      return null;
+      throw Exception('خطأ أثناء رفع الملف: $e');
     }
   }
 

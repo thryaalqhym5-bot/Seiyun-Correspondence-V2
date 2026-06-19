@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../data/communications_repository.dart';
 import 'package:intl/intl.dart';
 
@@ -165,6 +164,17 @@ class TrackingTimelineDialog extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 8),
                                     Text('بواسطة: $fromName', style: const TextStyle(color: Colors.white, fontSize: 14)),
+                                    if (entry['on_behalf_of_name'] != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.handshake, size: 14, color: Colors.purpleAccent),
+                                            const SizedBox(width: 4),
+                                            Text('بالنيابة عن: ${entry['on_behalf_of_name']}', style: const TextStyle(color: Colors.purpleAccent, fontSize: 13, fontWeight: FontWeight.bold)),
+                                          ],
+                                        ),
+                                      ),
                                     if (toName.isNotEmpty)
                                       Text('إلى: $toName', style: const TextStyle(color: Colors.white70, fontSize: 13)),
                                     if (comment.isNotEmpty)

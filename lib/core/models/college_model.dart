@@ -6,6 +6,7 @@ class CollegeModel {
   final String entityCode;
   final bool isActive;
   final String? sealUrl;
+  final String? templateUrl; // حقل القالب الجديد
   final DateTime? createdAt;
 
   CollegeModel({
@@ -14,6 +15,7 @@ class CollegeModel {
     required this.entityCode,
     required this.isActive,
     this.sealUrl,
+    this.templateUrl,
     this.createdAt,
   });
 
@@ -24,6 +26,7 @@ class CollegeModel {
       entityCode: json['entity_code'] as String? ?? '',
       isActive: json['is_active'] as bool? ?? true,
       sealUrl: json['seal_url'] as String?,
+      templateUrl: json['template_url'] as String?,
       createdAt: json['created_at'] != null ? (json['created_at'] as Timestamp).toDate() : null,
     );
   }
@@ -34,6 +37,7 @@ class CollegeModel {
       'entity_code': entityCode,
       'is_active': isActive,
       if (sealUrl != null) 'seal_url': sealUrl,
+      if (templateUrl != null) 'template_url': templateUrl,
       if (createdAt != null) 'created_at': Timestamp.fromDate(createdAt!),
     };
   }

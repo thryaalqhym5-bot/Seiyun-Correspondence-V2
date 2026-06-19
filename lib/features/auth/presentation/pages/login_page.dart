@@ -3,11 +3,13 @@ import 'package:crypto/crypto.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';import '../../../../core/models/user_model.dart';
+import 'package:flutter/material.dart';
+import '../../../../core/models/user_model.dart';
 import '../../../../data/services/local_storage_service.dart';
 import '../../../dashboard/presentation/pages/admin_dashboard_page.dart';
 import '../../../dashboard/presentation/pages/staff_dashboard_page.dart';
 import '../../../dashboard/presentation/pages/executive_dashboard_page.dart';
+import '../../../dashboard/presentation/pages/guest_dashboard_page.dart';
 import 'inquiry_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -231,6 +233,42 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> loginAsGuest() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      final credential = await FirebaseAuth.instance.signInAnonymously();
+      final user = credential.user;
+      
+      if (user != null) {
+        // إنشاء بيانات الضيف في قاعدة البيانات إذا لم تكن موجودة
+        final userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+        if (!userDoc.exists) {
+          await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+            'full_name': 'ضيف / زائر',
+            'administrative_title': 'guest',
+            'role': 'guest',
+            'created_at': FieldValue.serverTimestamp(),
+          });
+        }
+        
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const GuestDashboardPage()),
+          );
+        }
+      }
+    } catch (e) {
+      setState(() => errorMessage = 'تعذر الدخول كضيف: $e');
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
   @override
   void dispose() {
     emailController.dispose();
@@ -385,6 +423,22 @@ class _LoginPageState extends State<LoginPage> {
                                   'تسجيل الدخول',
                                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                                 ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 45,
+                        child: OutlinedButton.icon(
+                          onPressed: isLoading ? null : loginAsGuest,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white70,
+                            side: const BorderSide(color: Colors.white38),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          icon: const Icon(Icons.person_outline),
+                          label: const Text('تقديم طلب كضيف (زائر)'),
                         ),
                       ),
                       const SizedBox(height: 16),

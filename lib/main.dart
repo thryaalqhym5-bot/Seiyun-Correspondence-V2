@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:universal_io/io.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -34,6 +34,10 @@ void main() async {
 }
 
 void _logCrash(String error) {
+  if (kIsWeb) {
+    debugPrint('Web Crash: $error');
+    return;
+  }
   try {
     final file = File('crash_log.txt');
     final now = DateTime.now();

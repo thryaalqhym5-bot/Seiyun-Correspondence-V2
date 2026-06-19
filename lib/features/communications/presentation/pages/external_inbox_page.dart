@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/models/communication_model.dart';
 import '../../../../core/services/communication_service.dart';
+import '../../../../core/utils/title_translator.dart';
 import '../viewmodels/communications_viewmodel.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -190,7 +191,7 @@ class _ExternalInboxPageState extends State<ExternalInboxPage> {
 
                 return ListView.separated(
                   itemCount: messages.length,
-                  separatorBuilder: (_, __) =>
+                  separatorBuilder: (_, _) =>
                       Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
                   itemBuilder: (context, index) {
                     final msg = messages[index];
@@ -421,7 +422,7 @@ class _ExternalInboxPageState extends State<ExternalInboxPage> {
   // عرض الملف الأصلي (PDF أو صورة) مباشرة
   // ============================================================
   Widget _buildDocumentPreview(CommunicationModel msg) {
-    final fileUrl = msg.generatedDocxUrl;
+    final fileUrl = msg.generatedPdfUrl;
     if (fileUrl == null || fileUrl.isEmpty) {
       return const Center(
         child: Text('لا يوجد ملف مرفق',
@@ -620,21 +621,27 @@ class _ExternalInboxPageState extends State<ExternalInboxPage> {
                   ),
                   hint: const Text('اختر المستقبل',
                       style: TextStyle(color: Colors.white38)),
-                  items: targets.map((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    final name = data['full_name'] ?? doc.id;
+                  items: targets.map((data) {
+                    final name = data['name'] ?? data['id'];
+                    final title = data['title'];
+                    final isExternal = data['is_external'] ?? false;
+                      
+                    String displayTitle = '';
+                    if (!isExternal && title != null) {
+                      displayTitle = ' - ${TitleTranslator.translate(title)}';
+                    }
+                      
                     return DropdownMenuItem<String>(
-                      value: doc.id,
-                      child: Text(name.toString()),
+                      value: data['id'],
+                      child: Text('$name$displayTitle'),
                     );
                   }).toList(),
                   onChanged: (val) {
                     setDialogState(() {
                       selectedUserId = val;
-                      final target = targets.firstWhere((d) => d.id == val);
-                      final tData = target.data() as Map<String, dynamic>;
-                      selectedUserName = tData['full_name'] ?? '';
-                      selectedDeptId = tData['dept_id'] ?? '';
+                      final target = targets.firstWhere((d) => d['id'] == val);
+                      selectedUserName = target['name'] ?? '';
+                      selectedDeptId = target['dept_id'] ?? '';
                     });
                   },
                 ),

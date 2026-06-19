@@ -3202,3 +3202,685 @@ Stack: #0      _extractReplyValueOrThrow (package:cloud_firestore_platform_inter
 --- Crash at 2026-06-15 21:15:03.062102 ---
 FlutterError: A RenderFlex overflowed by 21 pixels on the bottom.
 Stack: null
+
+--- Crash at 2026-06-16 08:59:24.588896 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 08:59:45.068771 ---
+PlatformError: A GlobalTrackingViewModel was used after being disposed.
+Once you have called dispose() on a GlobalTrackingViewModel, it can no longer be used.
+Stack: #0      ChangeNotifier.debugAssertNotDisposed.<anonymous closure> (package:flutter/src/foundation/change_notifier.dart:182:9)
+#1      ChangeNotifier.debugAssertNotDisposed (package:flutter/src/foundation/change_notifier.dart:189:6)
+#2      ChangeNotifier.notifyListeners (package:flutter/src/foundation/change_notifier.dart:411:27)
+#3      GlobalTrackingViewModel._fetchGlobalData.<anonymous closure> (package:seiyun_correspondence/features/communications/presentation/viewmodels/global_tracking_viewmodel.dart:36:7)
+#4      _RootZone.runUnaryGuarded (dart:async/zone.dart:891:10)
+#5      _BufferingStreamSubscription._sendError.sendError (dart:async/stream_impl.dart:402:15)
+#6      _BufferingStreamSubscription._sendError (dart:async/stream_impl.dart:418:7)
+#7      _BufferingStreamSubscription._addError (dart:async/stream_impl.dart:322:7)
+#8      _ForwardingStreamSubscription._addError (dart:async/stream_pipe.dart:159:11)
+#9      _ForwardingStream._handleError (dart:async/stream_pipe.dart:119:10)
+#10     _ForwardingStreamSubscription._handleError (dart:async/stream_pipe.dart:188:13)
+#11     _RootZone.runBinaryGuarded (dart:async/zone.dart:903:10)
+#12     _BufferingStreamSubscription._sendError.sendError (dart:async/stream_impl.dart:400:15)
+#13     _BufferingStreamSubscription._sendError (dart:async/stream_impl.dart:418:7)
+#14     _DelayedError.perform (dart:async/stream_impl.dart:584:14)
+#15     _PendingEvents.handleNext (dart:async/stream_impl.dart:678:11)
+#16     _PendingEvents.schedule.<anonymous closure> (dart:async/stream_impl.dart:649:7)
+#17     _microtaskLoop (dart:async/schedule_microtask.dart:40:35)
+#18     _startMicrotaskLoop (dart:async/schedule_microtask.dart:49:5)
+
+
+--- Crash at 2026-06-16 09:06:06.645269 ---
+FlutterError: A RenderFlex overflowed by 97 pixels on the bottom.
+Stack: null
+
+--- Crash at 2026-06-16 09:07:37.951647 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      EventChannelExtension.receiveGuardedBroadcastStream (package:_flutterfire_internals/src/exception.dart:73:43)
+#1      MethodChannelQuery.snapshots.<anonymous closure> (package:cloud_firestore_platform_interface/src/method_channel/method_channel_query.dart:183:18)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:07:37.954059 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      EventChannelExtension.receiveGuardedBroadcastStream (package:_flutterfire_internals/src/exception.dart:73:43)
+#1      MethodChannelQuery.snapshots.<anonymous closure> (package:cloud_firestore_platform_interface/src/method_channel/method_channel_query.dart:183:18)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:11:00.063530 ---
+FlutterError: A RenderFlex overflowed by 97 pixels on the bottom.
+Stack: null
+
+--- Crash at 2026-06-16 09:16:44.060452 ---
+FlutterError: A RenderFlex overflowed by 97 pixels on the bottom.
+Stack: null
+
+--- Crash at 2026-06-16 09:16:53.433671 ---
+FlutterError: A RenderFlex overflowed by 97 pixels on the bottom.
+Stack: null
+
+--- Crash at 2026-06-16 09:32:23.418779 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:32:26.357605 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:32:27.794338 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:32:34.760107 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:33:00.718921 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+#2      _PdfViewPageState._markAsReadIfNeeded (package:seiyun_correspondence/features/communications/presentation/pages/pdf_view_page.dart:89:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:46:18.990749 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      EventChannelExtension.receiveGuardedBroadcastStream (package:_flutterfire_internals/src/exception.dart:73:43)
+#1      MethodChannelQuery.snapshots.<anonymous closure> (package:cloud_firestore_platform_interface/src/method_channel/method_channel_query.dart:183:18)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:46:19.087521 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      EventChannelExtension.receiveGuardedBroadcastStream (package:_flutterfire_internals/src/exception.dart:73:43)
+#1      MethodChannelQuery.snapshots.<anonymous closure> (package:cloud_firestore_platform_interface/src/method_channel/method_channel_query.dart:183:18)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:46:28.899718 ---
+FlutterError: A RenderFlex overflowed by 157 pixels on the right.
+Stack: null
+
+--- Crash at 2026-06-16 09:46:29.435865 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:46:37.832437 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-16 09:46:39.468127 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 21:29:07.792048 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:05:48.928974 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:06:08.280635 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:07:54.752534 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      _extractReplyValueOrThrow (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:27:5)
+#1      FirebaseFirestoreHostApi.documentReferenceGet (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:1538:42)
+<asynchronous suspension>
+#2      MethodChannelDocumentReference.get (package:cloud_firestore_platform_interface/src/method_channel/method_channel_document_reference.dart:72:22)
+<asynchronous suspension>
+#3      _JsonDocumentReference.get (package:cloud_firestore/src/document_reference.dart:148:7)
+<asynchronous suspension>
+#4      _StaffDashboardPageState._buildNotificationsBell.<anonymous closure>.<anonymous closure> (package:seiyun_correspondence/features/dashboard/presentation/pages/staff_dashboard_page.dart:1031:27)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:09:29.381163 ---
+FlutterError: There should be exactly one item with [DropdownButton]'s value: draft_request. 
+Either zero or 2 or more [DropdownMenuItem]s were detected with the same value
+'package:flutter/src/material/dropdown.dart':
+Failed assertion: line 1830 pos 10: 'items == null ||
+             items.isEmpty ||
+             (initialValue == null && value == null) ||
+             items
+                     .where((DropdownMenuItem<T> item) => item.value == (initialValue ?? value))
+                     .length ==
+                 1'
+Stack: #0      _AssertionError._doThrowNew (dart:core-patch/errors_patch.dart:67:4)
+#1      _AssertionError._throwNew (dart:core-patch/errors_patch.dart:49:5)
+#2      new DropdownButtonFormField (package:flutter/src/material/dropdown.dart:1830:10)
+#3      _CreateCommunicationPageState._buildDropdown (package:seiyun_correspondence/features/communications/presentation/pages/create_communication_page.dart:646:12)
+#4      _CreateCommunicationPageState.build (package:seiyun_correspondence/features/communications/presentation/pages/create_communication_page.dart:534:23)
+#5      StatefulElement.build (package:flutter/src/widgets/framework.dart:5931:27)
+#6      ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5817:15)
+#7      StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#8      Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#9      ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#10     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#11     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#12     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#13     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#14     SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#15     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#16     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#17     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#18     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#19     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#20     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#21     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#22     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#23     SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#24     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#25     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#26     SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#27     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#28     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#29     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#30     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#31     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#32     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#33     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#34     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#35     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#36     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#37     SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#38     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#39     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#40     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#41     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#42     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#43     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#44     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#45     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#46     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#47     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#48     SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#49     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#50     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#51     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#52     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#53     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#54     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#55     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#56     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#57     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#58     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#59     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#60     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#61     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#62     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#63     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#64     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#65     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#66     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#67     SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#68     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#69     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#70     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#71     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#72     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#73     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#74     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#75     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#76     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#77     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#78     SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#79     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#80     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#81     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#82     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#83     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#84     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#85     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#86     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#87     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#88     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#89     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#90     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#91     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#92     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#93     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#94     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#95     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#96     Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#97     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#98     Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#99     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#100    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#101    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#102    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#103    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#104    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#105    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#106    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#107    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#108    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#109    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#110    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#111    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#112    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#113    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#114    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#115    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#116    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#117    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#118    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#119    SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#120    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#121    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#122    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#123    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#124    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#125    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#126    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#127    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#128    SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#129    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#130    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#131    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#132    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#133    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#134    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#135    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#136    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#137    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#138    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#139    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#140    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#141    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#142    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#143    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#144    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#145    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#146    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#147    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#148    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#149    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#150    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#151    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#152    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#153    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#154    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#155    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#156    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#157    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#158    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#159    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#160    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#161    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#162    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#163    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#164    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#165    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#166    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#167    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#168    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#169    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#170    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#171    SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#172    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#173    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#174    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#175    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#176    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#177    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#178    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#179    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#180    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#181    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#182    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#183    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#184    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#185    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#186    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#187    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#188    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#189    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#190    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#191    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#192    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#193    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#194    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#195    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#196    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#197    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#198    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#199    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#200    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#201    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#202    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#203    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#204    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#205    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#206    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#207    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#208    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#209    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#210    SingleChildRenderObjectElement.mount (package:flutter/src/widgets/framework.dart:7115:14)
+#211    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#212    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#213    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#214    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#215    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#216    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#217    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#218    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#219    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#220    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#221    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#222    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#223    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#224    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#225    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#226    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#227    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#228    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#229    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#230    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#231    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#232    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#233    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#234    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#235    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#236    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#237    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#238    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#239    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#240    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#241    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#242    ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5799:5)
+#243    StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5973:11)
+#244    ComponentElement.mount (package:flutter/src/widgets/framework.dart:5793:5)
+#245    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4587:20)
+#246    MultiChildRenderObjectElement.inflateWidget (package:flutter/src/widgets/framework.dart:7264:36)
+#247    Element.updateChild (package:flutter/src/widgets/framework.dart:4059:18)
+#248    Element.updateChildren (package:flutter/src/widgets/framework.dart:4255:32)
+#249    MultiChildRenderObjectElement.update (package:flutter/src/widgets/framework.dart:7295:17)
+#250    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#251    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#252    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#253    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#254    StatefulElement.update (package:flutter/src/widgets/framework.dart:6007:5)
+#255    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#256    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#257    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#258    ProxyElement.update (package:flutter/src/widgets/framework.dart:6149:5)
+#259    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#260    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#261    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#262    ProxyElement.update (package:flutter/src/widgets/framework.dart:6149:5)
+#263    _InheritedNotifierElement.update (package:flutter/src/widgets/inherited_notifier.dart:108:11)
+#264    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#265    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#266    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#267    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#268    StatefulElement.update (package:flutter/src/widgets/framework.dart:6007:5)
+#269    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#270    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#271    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#272    ProxyElement.update (package:flutter/src/widgets/framework.dart:6149:5)
+#273    _InheritedNotifierElement.update (package:flutter/src/widgets/inherited_notifier.dart:108:11)
+#274    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#275    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#276    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#277    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#278    StatefulElement.update (package:flutter/src/widgets/framework.dart:6007:5)
+#279    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#280    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#281    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#282    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#283    StatefulElement.update (package:flutter/src/widgets/framework.dart:6007:5)
+#284    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#285    SingleChildRenderObjectElement.update (package:flutter/src/widgets/framework.dart:7122:14)
+#286    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#287    SingleChildRenderObjectElement.update (package:flutter/src/widgets/framework.dart:7122:14)
+#288    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#289    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#290    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#291    ProxyElement.update (package:flutter/src/widgets/framework.dart:6149:5)
+#292    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#293    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#294    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#295    ProxyElement.update (package:flutter/src/widgets/framework.dart:6149:5)
+#296    Element.updateChild (package:flutter/src/widgets/framework.dart:4037:15)
+#297    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5841:16)
+#298    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#299    Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#300    BuildScope._tryRebuild (package:flutter/src/widgets/framework.dart:2750:15)
+#301    BuildScope._flushDirtyElements (package:flutter/src/widgets/framework.dart:2807:11)
+#302    BuildOwner.buildScope (package:flutter/src/widgets/framework.dart:3111:18)
+#303    WidgetsBinding.drawFrame (package:flutter/src/widgets/binding.dart:1302:21)
+#304    RendererBinding._handlePersistentFrameCallback (package:flutter/src/rendering/binding.dart:495:5)
+#305    SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1430:15)
+#306    SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1345:9)
+#307    SchedulerBinding._handleDrawFrame (package:flutter/src/scheduler/binding.dart:1198:5)
+#308    _invoke (dart:ui/hooks.dart:356:13)
+#309    PlatformDispatcher._drawFrame (dart:ui/platform_dispatcher.dart:444:5)
+#310    _drawFrame (dart:ui/hooks.dart:328:31)
+
+
+--- Crash at 2026-06-18 22:09:30.621361 ---
+FlutterError: There should be exactly one item with [DropdownButton]'s value: draft_request. 
+Either zero or 2 or more [DropdownMenuItem]s were detected with the same value
+'package:flutter/src/material/dropdown.dart':
+Failed assertion: line 1830 pos 10: 'items == null ||
+             items.isEmpty ||
+             (initialValue == null && value == null) ||
+             items
+                     .where((DropdownMenuItem<T> item) => item.value == (initialValue ?? value))
+                     .length ==
+                 1'
+Stack: #0      _AssertionError._doThrowNew (dart:core-patch/errors_patch.dart:67:4)
+#1      _AssertionError._throwNew (dart:core-patch/errors_patch.dart:49:5)
+#2      new DropdownButtonFormField (package:flutter/src/material/dropdown.dart:1830:10)
+#3      _CreateCommunicationPageState._buildDropdown (package:seiyun_correspondence/features/communications/presentation/pages/create_communication_page.dart:646:12)
+#4      _CreateCommunicationPageState.build (package:seiyun_correspondence/features/communications/presentation/pages/create_communication_page.dart:534:23)
+#5      StatefulElement.build (package:flutter/src/widgets/framework.dart:5931:27)
+#6      ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5817:15)
+#7      StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#8      Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#9      BuildScope._tryRebuild (package:flutter/src/widgets/framework.dart:2750:15)
+#10     BuildScope._flushDirtyElements (package:flutter/src/widgets/framework.dart:2807:11)
+#11     BuildOwner.buildScope (package:flutter/src/widgets/framework.dart:3111:18)
+#12     WidgetsBinding.drawFrame (package:flutter/src/widgets/binding.dart:1302:21)
+#13     RendererBinding._handlePersistentFrameCallback (package:flutter/src/rendering/binding.dart:495:5)
+#14     SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1430:15)
+#15     SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1345:9)
+#16     SchedulerBinding._handleDrawFrame (package:flutter/src/scheduler/binding.dart:1198:5)
+#17     _invoke (dart:ui/hooks.dart:356:13)
+#18     PlatformDispatcher._drawFrame (dart:ui/platform_dispatcher.dart:444:5)
+#19     _drawFrame (dart:ui/hooks.dart:328:31)
+
+
+--- Crash at 2026-06-18 22:09:32.987684 ---
+FlutterError: There should be exactly one item with [DropdownButton]'s value: draft_request. 
+Either zero or 2 or more [DropdownMenuItem]s were detected with the same value
+'package:flutter/src/material/dropdown.dart':
+Failed assertion: line 1830 pos 10: 'items == null ||
+             items.isEmpty ||
+             (initialValue == null && value == null) ||
+             items
+                     .where((DropdownMenuItem<T> item) => item.value == (initialValue ?? value))
+                     .length ==
+                 1'
+Stack: #0      _AssertionError._doThrowNew (dart:core-patch/errors_patch.dart:67:4)
+#1      _AssertionError._throwNew (dart:core-patch/errors_patch.dart:49:5)
+#2      new DropdownButtonFormField (package:flutter/src/material/dropdown.dart:1830:10)
+#3      _CreateCommunicationPageState._buildDropdown (package:seiyun_correspondence/features/communications/presentation/pages/create_communication_page.dart:646:12)
+#4      _CreateCommunicationPageState.build (package:seiyun_correspondence/features/communications/presentation/pages/create_communication_page.dart:534:23)
+#5      StatefulElement.build (package:flutter/src/widgets/framework.dart:5931:27)
+#6      ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5817:15)
+#7      StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5982:11)
+#8      Element.rebuild (package:flutter/src/widgets/framework.dart:5529:7)
+#9      BuildScope._tryRebuild (package:flutter/src/widgets/framework.dart:2750:15)
+#10     BuildScope._flushDirtyElements (package:flutter/src/widgets/framework.dart:2807:11)
+#11     BuildOwner.buildScope (package:flutter/src/widgets/framework.dart:3111:18)
+#12     WidgetsBinding.drawFrame (package:flutter/src/widgets/binding.dart:1302:21)
+#13     RendererBinding._handlePersistentFrameCallback (package:flutter/src/rendering/binding.dart:495:5)
+#14     SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1430:15)
+#15     SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1345:9)
+#16     SchedulerBinding._handleDrawFrame (package:flutter/src/scheduler/binding.dart:1198:5)
+#17     _invoke (dart:ui/hooks.dart:356:13)
+#18     PlatformDispatcher._drawFrame (dart:ui/platform_dispatcher.dart:444:5)
+#19     _drawFrame (dart:ui/hooks.dart:328:31)
+
+
+--- Crash at 2026-06-18 22:26:53.977613 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      _extractReplyValueOrThrow (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:27:5)
+#1      FirebaseFirestoreHostApi.documentReferenceGet (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:1538:42)
+<asynchronous suspension>
+#2      MethodChannelDocumentReference.get (package:cloud_firestore_platform_interface/src/method_channel/method_channel_document_reference.dart:72:22)
+<asynchronous suspension>
+#3      _JsonDocumentReference.get (package:cloud_firestore/src/document_reference.dart:148:7)
+<asynchronous suspension>
+#4      _StaffDashboardPageState._buildNotificationsBell.<anonymous closure>.<anonymous closure> (package:seiyun_correspondence/features/dashboard/presentation/pages/staff_dashboard_page.dart:1031:27)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:26:56.819317 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      _extractReplyValueOrThrow (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:27:5)
+#1      FirebaseFirestoreHostApi.documentReferenceGet (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:1538:42)
+<asynchronous suspension>
+#2      MethodChannelDocumentReference.get (package:cloud_firestore_platform_interface/src/method_channel/method_channel_document_reference.dart:72:22)
+<asynchronous suspension>
+#3      _JsonDocumentReference.get (package:cloud_firestore/src/document_reference.dart:148:7)
+<asynchronous suspension>
+#4      _StaffDashboardPageState._buildNotificationsBell.<anonymous closure>.<anonymous closure> (package:seiyun_correspondence/features/dashboard/presentation/pages/staff_dashboard_page.dart:1031:27)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:26:58.455576 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      _extractReplyValueOrThrow (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:27:5)
+#1      FirebaseFirestoreHostApi.documentReferenceGet (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:1538:42)
+<asynchronous suspension>
+#2      MethodChannelDocumentReference.get (package:cloud_firestore_platform_interface/src/method_channel/method_channel_document_reference.dart:72:22)
+<asynchronous suspension>
+#3      _JsonDocumentReference.get (package:cloud_firestore/src/document_reference.dart:148:7)
+<asynchronous suspension>
+#4      _StaffDashboardPageState._buildNotificationsBell.<anonymous closure>.<anonymous closure> (package:seiyun_correspondence/features/dashboard/presentation/pages/staff_dashboard_page.dart:1031:27)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:27:00.748653 ---
+PlatformError: [cloud_firestore/permission-denied] Missing or insufficient permissions.
+Stack: #0      _extractReplyValueOrThrow (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:27:5)
+#1      FirebaseFirestoreHostApi.documentReferenceGet (package:cloud_firestore_platform_interface/src/pigeon/messages.pigeon.dart:1538:42)
+<asynchronous suspension>
+#2      MethodChannelDocumentReference.get (package:cloud_firestore_platform_interface/src/method_channel/method_channel_document_reference.dart:72:22)
+<asynchronous suspension>
+#3      _JsonDocumentReference.get (package:cloud_firestore/src/document_reference.dart:148:7)
+<asynchronous suspension>
+#4      _StaffDashboardPageState._buildNotificationsBell.<anonymous closure>.<anonymous closure> (package:seiyun_correspondence/features/dashboard/presentation/pages/staff_dashboard_page.dart:1031:27)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:31:21.015953 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:35:52.079884 ---
+PlatformError: Looking up a deactivated widget's ancestor is unsafe.
+At this point the state of the widget's element tree is no longer stable.
+To safely refer to a widget's ancestor in its dispose() method, save a reference to the ancestor by calling dependOnInheritedWidgetOfExactType() in the widget's didChangeDependencies() method.
+Stack: #0      Element._debugCheckStateIsActiveForAncestorLookup.<anonymous closure> (package:flutter/src/widgets/framework.dart:5049:9)
+#1      Element._debugCheckStateIsActiveForAncestorLookup (package:flutter/src/widgets/framework.dart:5063:6)
+#2      Element.findAncestorWidgetOfExactType (package:flutter/src/widgets/framework.dart:5123:12)
+#3      debugCheckHasScaffoldMessenger.<anonymous closure> (package:flutter/src/material/debug.dart:181:17)
+#4      debugCheckHasScaffoldMessenger (package:flutter/src/material/debug.dart:195:4)
+#5      ScaffoldMessenger.of (package:flutter/src/material/scaffold.dart:156:12)
+#6      DraftDetailWidget.build.<anonymous closure> (package:seiyun_correspondence/features/communications/presentation/widgets/draft_detail_widget.dart:395:47)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:48:14.263884 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:48:26.173619 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:48:27.846405 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+#2      _PdfViewPageState._markAsReadIfNeeded (package:seiyun_correspondence/features/communications/presentation/pages/pdf_view_page.dart:108:5)
+<asynchronous suspension>
+
+
+--- Crash at 2026-06-18 22:51:59.364613 ---
+PlatformError: Exception: غير مصرح لك باتخاذ إجراء على هذه المراسلة. لست المستلم الحالي.
+Stack: #0      CommunicationActionsService._requireCurrentRecipient (package:seiyun_correspondence/core/services/communication_actions_service.dart:57:9)
+<asynchronous suspension>
+#1      CommunicationActionsService.markAsReadIfNeeded (package:seiyun_correspondence/core/services/communication_actions_service.dart:146:5)
+<asynchronous suspension>
+#2      _PdfViewPageState._markAsReadIfNeeded (package:seiyun_correspondence/features/communications/presentation/pages/pdf_view_page.dart:108:5)
+<asynchronous suspension>

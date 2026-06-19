@@ -1,16 +1,13 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
-import 'package:intl/intl.dart';
 import 'package:barcode_image/barcode_image.dart' as bc;
 import 'package:image/image.dart' as img;
 import 'package:barcode/barcode.dart';
+import 'package:http/http.dart' as http;
 
 class PdfSecurityUtils {
-  /// يُطبّق العلامة المائية والباركود على ملف PDF ويعيد ملفاً مؤقتاً جديداً
-  static Future<File> applySecurityFeatures({
-    required File originalPdf,
+  static Future<List<int>> applySecurityFeaturesBytes({
+    required List<int> inputBytes,
     required String userName,
     required String documentId,
     String? digitalSignature,
@@ -19,9 +16,7 @@ class PdfSecurityUtils {
     bool skipWatermark = false,
   }) async {
     try {
-      // 1. قراءة الـ PDF الأصلي
-      final List<int> bytes = await originalPdf.readAsBytes();
-      final PdfDocument document = PdfDocument(inputBytes: bytes);
+      final PdfDocument document = PdfDocument(inputBytes: inputBytes);
 
       final PdfFont watermarkFont = PdfStandardFont(PdfFontFamily.helvetica, 16);
       final PdfFont footerFont = PdfStandardFont(PdfFontFamily.helvetica, 10);
@@ -32,7 +27,7 @@ class PdfSecurityUtils {
           ? digitalSignature 
           : 'legacy_$documentId';
           
-      final verifyUrl = 'https://seiyun.edu.ye/verify?id=$documentId&hash=$finalHash';
+      final verifyUrl = 'https://seiyun-university-system.web.app/#/verify?id=$documentId&hash=$finalHash';
       
       // إنشاء صورة بثلاث قنوات (RGB) لتجنب مشكلة الشفافية التي تجعل الباركود مخفياً
       final image = img.Image(width: 200, height: 200, numChannels: 3);
@@ -52,31 +47,12 @@ class PdfSecurityUtils {
       PdfBitmap? signatureBitmap;
       if (senderSignatureUrl != null && senderSignatureUrl.isNotEmpty) {
         try {
-          final tempDir = await getTemporaryDirectory();
-          // إنشاء اسم فريد للصورة بناءً على الرابط
-          final String sigFileName = 'sig_${senderSignatureUrl.hashCode}.png';
-          final File localSigFile = File('${tempDir.path}/$sigFileName');
-          
           List<int> sigBytes;
-          
-          // إذا كانت الصورة موجودة مسبقاً في الجهاز (تم فتحها من قبل)
-          if (localSigFile.existsSync()) {
-            sigBytes = await localSigFile.readAsBytes();
+          final response = await http.get(Uri.parse(senderSignatureUrl));
+          if (response.statusCode == 200) {
+            sigBytes = response.bodyBytes;
           } else {
-            // إذا لم تكن موجودة، قم بتحميلها من الإنترنت
-            final client = HttpClient();
-            final request = await client.getUrl(Uri.parse(senderSignatureUrl));
-            final response = await request.close();
-            final builder = BytesBuilder();
-            await for (var chunk in response) {
-              builder.add(chunk);
-            }
-            sigBytes = builder.toBytes();
-            
-            // حفظها في الجهاز للمرات القادمة
-            if (sigBytes.isNotEmpty) {
-              await localSigFile.writeAsBytes(sigBytes);
-            }
+            sigBytes = [];
           }
           
           if (sigBytes.isNotEmpty) {
@@ -91,25 +67,12 @@ class PdfSecurityUtils {
       PdfBitmap? sealBitmap;
       if (senderSealUrl != null && senderSealUrl.isNotEmpty) {
         try {
-          final tempDir = await getTemporaryDirectory();
-          final String sealFileName = 'seal_${senderSealUrl.hashCode}.png';
-          final File localSealFile = File('${tempDir.path}/$sealFileName');
-          
           List<int> sealBytes;
-          if (localSealFile.existsSync()) {
-            sealBytes = await localSealFile.readAsBytes();
+          final response = await http.get(Uri.parse(senderSealUrl));
+          if (response.statusCode == 200) {
+            sealBytes = response.bodyBytes;
           } else {
-            final client = HttpClient();
-            final request = await client.getUrl(Uri.parse(senderSealUrl));
-            final response = await request.close();
-            final builder = BytesBuilder();
-            await for (var chunk in response) {
-              builder.add(chunk);
-            }
-            sealBytes = builder.toBytes();
-            if (sealBytes.isNotEmpty) {
-              await localSealFile.writeAsBytes(sealBytes);
-            }
+            sealBytes = [];
           }
           if (sealBytes.isNotEmpty) {
             sealBitmap = PdfBitmap(sealBytes);
@@ -148,10 +111,8 @@ class PdfSecurityUtils {
 
         // --- إضافة رقم الوثيقة والباركود أسفل الصفحة ---
         // رسم الباركود كصورة (في كل الصفحات)
-        if (qrBitmap != null) {
-          graphics.drawImage(qrBitmap, Rect.fromLTWH(10, pageSize.height - 80, 70, 70));
-        }
-        
+        graphics.drawImage(qrBitmap, Rect.fromLTWH(10, pageSize.height - 80, 70, 70));
+              
         // التوقيع والختم يجب أن يظهرا فقط في (الصفحة الأخيرة) من الوثيقة لتجنب تغطية النص في المستندات الطويلة
         if (i == document.pages.count - 1) {
           // رسم التوقيع المرئي للمرسل
@@ -184,7 +145,7 @@ class PdfSecurityUtils {
           'Doc ID: $documentId\nSeiyun University\nSecured & Verified', 
           footerFont,
           brush: PdfBrushes.black,
-          bounds: Rect.fromLTWH(qrBitmap != null ? 90 : 20, pageSize.height - 60, 300, 60),
+          bounds: Rect.fromLTWH(90, pageSize.height - 60, 300, 60),
           format: PdfStringFormat(
             alignment: PdfTextAlignment.left,
             lineAlignment: PdfVerticalAlignment.bottom,
@@ -192,20 +153,12 @@ class PdfSecurityUtils {
         );
       }
 
-      // حفظ الملف في مسار مؤقت
       final List<int> savedBytes = await document.save();
       document.dispose();
-
-      final Directory tempDir = await getTemporaryDirectory();
-      final String tempPath = '${tempDir.path}/secured_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final File securedFile = File(tempPath);
-      await securedFile.writeAsBytes(savedBytes);
-
-      return securedFile;
+      return savedBytes;
     } catch (e) {
       debugPrint('Error applying PDF security: $e');
-      // في حالة الفشل، نعود بالملف الأصلي حتى لا يتعطل العرض
-      return originalPdf;
+      return inputBytes;
     }
   }
 }

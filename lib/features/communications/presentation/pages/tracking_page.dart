@@ -36,6 +36,8 @@ class TrackingPage extends StatelessWidget {
         return 'إرسال مبدئي';
       case 'read':
         return 'قراءة / استلام';
+      case 'reply':
+        return 'إفادة / رد';
       default:
         return action;
     }
@@ -57,6 +59,8 @@ class TrackingPage extends StatelessWidget {
         return Colors.tealAccent;
       case 'read':
         return Colors.purpleAccent;
+      case 'reply':
+        return Colors.amberAccent;
       default:
         return Colors.white54;
     }
@@ -78,6 +82,8 @@ class TrackingPage extends StatelessWidget {
         return Icons.send;
       case 'read':
         return Icons.mark_email_read;
+      case 'reply':
+        return Icons.reply_all;
       default:
         return Icons.history;
     }
@@ -100,6 +106,8 @@ class TrackingPage extends StatelessWidget {
           return 'تم رفض المخاطبة وإعادتها.';
         case 'read':
           return 'تم استلام وفتح المخاطبة.';
+        case 'reply':
+          return 'تم إرسال إفادة أو رد على المخاطبة.';
         default:
           return 'تم إجراء عملية: ${_actionLabel(action)}';
       }
@@ -292,6 +300,22 @@ class TrackingPage extends StatelessWidget {
                                                 const Text('المُرسل', style: TextStyle(fontSize: 11, color: Colors.white38)),
                                                 const SizedBox(height: 4),
                                                 Text(fromName, style: const TextStyle(fontSize: 13, color: Colors.white70)),
+                                                if (item['on_behalf_of_name'] != null) ...[
+                                                  const SizedBox(height: 4),
+                                                  Row(
+                                                    children: [
+                                                      const Icon(Icons.handshake, size: 12, color: Colors.purpleAccent),
+                                                      const SizedBox(width: 4),
+                                                      Expanded(
+                                                        child: Text(
+                                                          'بالنيابة عن: ${item['on_behalf_of_name']}',
+                                                          style: const TextStyle(color: Colors.purpleAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                                                          overflow: TextOverflow.ellipsis,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
                                               ],
                                             ),
                                           ),

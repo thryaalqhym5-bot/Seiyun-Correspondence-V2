@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:universal_io/io.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -6,15 +6,20 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/services/communication_service.dart';
 import '../../../../core/models/communication_model.dart';
 import '../widgets/forward_dialog.dart';
 import 'tracking_page.dart';
 import 'create_communication_page.dart';
+import 'web_viewer/docx_viewer.dart';
 
 class PdfViewPage extends StatefulWidget {
   final String? pdfUrl;
   final String? localFilePath;
+  final Uint8List? pdfBytes;
+  final String? docxUrl;
   final String title;
   final String communicationId;
   final List<dynamic>? attachments;
@@ -23,6 +28,8 @@ class PdfViewPage extends StatefulWidget {
     super.key,
     this.pdfUrl,
     this.localFilePath,
+    this.pdfBytes,
+    this.docxUrl,
     required this.title,
     required this.communicationId,
     this.attachments,
@@ -36,6 +43,17 @@ class _PdfViewPageState extends State<PdfViewPage> {
   final PdfViewerController _pdfController = PdfViewerController();
   final CommunicationService _communicationService = CommunicationService();
   Map<String, dynamic>? userData;
+  bool _isDialogOpen = false;
+
+  Future<void> _executeWithDialogHidden(Future<void> Function() dialogAction) async {
+    if (kIsWeb) {
+      setState(() => _isDialogOpen = true);
+    }
+    await dialogAction();
+    if (mounted && kIsWeb) {
+      setState(() => _isDialogOpen = false);
+    }
+  }
 
   @override
   void initState() {
@@ -101,8 +119,9 @@ class _PdfViewPageState extends State<PdfViewPage> {
       if (!mounted) return;
       
       String msg = 'تم اعتماد وأرشفة المخاطبة';
-      if (isCircular && isDraft) msg = 'تم اعتماد ونشر التعميم بنجاح';
-      else if (!isCircular && isDraft) msg = 'تم اعتماد المخاطبة وإرسالها للجهة المعنية';
+      if (isCircular && isDraft) {
+        msg = 'تم اعتماد ونشر التعميم بنجاح';
+      } else if (!isCircular && isDraft) msg = 'تم اعتماد المخاطبة وإرسالها للجهة المعنية';
       
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       Navigator.pop(context);
@@ -113,36 +132,38 @@ class _PdfViewPageState extends State<PdfViewPage> {
   }
 
   void _showRejectDialog() {
-    String reason = '';
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF112240),
-        title: const Text('سبب الرفض', style: TextStyle(color: Colors.white)),
-        content: TextField(
-          style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(
-            hintText: 'اكتب سبب الرفض هنا...',
-            hintStyle: TextStyle(color: Colors.white54),
-            enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.blueAccent)),
+    _executeWithDialogHidden(() async {
+      String reason = '';
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF112240),
+          title: const Text('سبب الرفض', style: TextStyle(color: Colors.white)),
+          content: TextField(
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              hintText: 'اكتب سبب الرفض هنا...',
+              hintStyle: TextStyle(color: Colors.white54),
+              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+              focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.blueAccent)),
+            ),
+            onChanged: (v) => reason = v,
           ),
-          onChanged: (v) => reason = v,
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(color: Colors.white54))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () {
+                if (reason.trim().isEmpty) return;
+                Navigator.pop(context);
+                _rejectWithReason(reason);
+              },
+              child: const Text('تأكيد الرفض', style: TextStyle(color: Colors.white)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(color: Colors.white54))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () {
-              if (reason.trim().isEmpty) return;
-              Navigator.pop(context);
-              _rejectWithReason(reason);
-            },
-            child: const Text('تأكيد الرفض', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+      );
+    });
   }
 
   Future<void> _rejectWithReason(String reason) async {
@@ -170,37 +191,39 @@ class _PdfViewPageState extends State<PdfViewPage> {
   }
 
   void _showReplyDialog() {
-    String replyText = '';
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF112240),
-        title: const Text('إضافة رد إداري', style: TextStyle(color: Colors.white)),
-        content: TextField(
-          style: const TextStyle(color: Colors.white),
-          maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'اكتب إفادتك للمرسل الأساسي...',
-            hintStyle: TextStyle(color: Colors.white54),
-            enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.blueAccent)),
+    _executeWithDialogHidden(() async {
+      String replyText = '';
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF112240),
+          title: const Text('إضافة رد إداري', style: TextStyle(color: Colors.white)),
+          content: TextField(
+            style: const TextStyle(color: Colors.white),
+            maxLines: 3,
+            decoration: const InputDecoration(
+              hintText: 'اكتب إفادتك للمرسل الأساسي...',
+              hintStyle: TextStyle(color: Colors.white54),
+              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+              focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.blueAccent)),
+            ),
+            onChanged: (v) => replyText = v,
           ),
-          onChanged: (v) => replyText = v,
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(color: Colors.white54))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent),
+              onPressed: () {
+                if (replyText.trim().isEmpty) return;
+                Navigator.pop(context);
+                _replyWithText(replyText);
+              },
+              child: const Text('إرسال الرد', style: TextStyle(color: Colors.white)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(color: Colors.white54))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent),
-            onPressed: () {
-              if (replyText.trim().isEmpty) return;
-              Navigator.pop(context);
-              _replyWithText(replyText);
-            },
-            child: const Text('إرسال الرد', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+      );
+    });
   }
 
   Future<void> _replyWithText(String replyText) async {
@@ -216,20 +239,22 @@ class _PdfViewPageState extends State<PdfViewPage> {
   }
 
   void _showForwardDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => ForwardDialog(
-        onForward: (targetUserId, targetName, targetDeptId, comment) async {
-          await _communicationService.forwardCommunication(
-            widget.communicationId,
-            targetUserId,
-            targetName,
-            targetDeptId,
-            comment,
-          );
-        },
-      ),
-    );
+    _executeWithDialogHidden(() async {
+      await showDialog(
+        context: context,
+        builder: (context) => ForwardDialog(
+          onForward: (targetUserId, targetName, targetDeptId, comment) async {
+            await _communicationService.forwardCommunication(
+              widget.communicationId,
+              targetUserId,
+              targetName,
+              targetDeptId,
+              comment,
+            );
+          },
+        ),
+      );
+    });
   }
 
   Future<void> _forwardToManager() async {
@@ -262,17 +287,24 @@ class _PdfViewPageState extends State<PdfViewPage> {
 
   Future<void> _downloadAndOpenAttachment(String url, String fileName) async {
     try {
+      if (kIsWeb) {
+         final uri = Uri.parse(url);
+         await launchUrl(uri, mode: LaunchMode.externalApplication);
+         return;
+      }
+      
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('جاري تحميل $fileName...')));
       final tempDir = await getTemporaryDirectory();
       final savePath = '${tempDir.path}\\$fileName';
       final file = File(savePath);
 
       if (!file.existsSync()) {
-        final client = HttpClient();
-        final request = await client.getUrl(Uri.parse(url));
-        final response = await request.close();
-        final bytes = await consolidateHttpClientResponseBytes(response);
-        await file.writeAsBytes(bytes);
+        final response = await http.get(Uri.parse(url));
+        if (response.statusCode == 200) {
+          await file.writeAsBytes(response.bodyBytes);
+        } else {
+          throw 'فشل في تحميل الملف.';
+        }
       }
 
       await OpenFilex.open(savePath);
@@ -287,186 +319,234 @@ class _PdfViewPageState extends State<PdfViewPage> {
   }
 
   void _showAddWallReminderDialog() {
-    
-    final TextEditingController noteController = TextEditingController();
-    bool isSaving = false;
+    _executeWithDialogHidden(() async {
+      final TextEditingController noteController = TextEditingController();
+      bool isSaving = false;
 
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setStateDialog) => AlertDialog(
-          backgroundColor: const Color(0xFF0F1E38),
-          title: const Text('إضافة تذكير للحائط', style: TextStyle(color: Colors.white)),
-          content: TextField(
-            controller: noteController,
-            style: const TextStyle(color: Colors.white),
-            maxLines: 3,
-            decoration: InputDecoration(
-              hintText: 'اكتب تذكيرك هنا (مثلاً: إرسال الأسماء قبل يوم الخميس)',
-              hintStyle: const TextStyle(color: Colors.white54),
-              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
-              focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: Color(0xFFD4AF37))),
+      await showDialog(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, setStateDialog) => AlertDialog(
+            backgroundColor: const Color(0xFF0F1E38),
+            title: const Text('إضافة تذكير للحائط', style: TextStyle(color: Colors.white)),
+            content: TextField(
+              controller: noteController,
+              style: const TextStyle(color: Colors.white),
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'اكتب تذكيرك هنا (مثلاً: إرسال الأسماء قبل يوم الخميس)',
+                hintStyle: const TextStyle(color: Colors.white54),
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
+                focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: Color(0xFFD4AF37))),
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD4AF37)),
-              onPressed: isSaving ? null : () async {
-                if (noteController.text.trim().isEmpty) return;
-                setStateDialog(() => isSaving = true);
-                try {
-                  final service = CommunicationService();
-                  await service.addWallReminder(widget.communicationId, widget.title, noteController.text.trim());
-                  if (mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إضافة التذكير لحائطك بنجاح')));
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD4AF37)),
+                onPressed: isSaving ? null : () async {
+                  if (noteController.text.trim().isEmpty) return;
+                  setStateDialog(() => isSaving = true);
+                  try {
+                    final service = CommunicationService();
+                    await service.addWallReminder(widget.communicationId, widget.title, noteController.text.trim());
+                    if (mounted) {
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إضافة التذكير لحائطك بنجاح')));
+                    }
+                  } catch (e) {
+                    setStateDialog(() => isSaving = false);
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
                   }
-                } catch (e) {
-                  setStateDialog(() => isSaving = false);
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
-                }
-              },
-              child: isSaving 
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2))
-                  : const Text('إضافة للتذكيرات', style: TextStyle(color: Colors.black)),
-            ),
-          ],
+                },
+                child: isSaving 
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2))
+                    : const Text('إضافة للتذكيرات', style: TextStyle(color: Colors.black)),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   void _showAttachmentsSheet() {
     if (widget.attachments == null || widget.attachments!.isEmpty) return;
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF112240),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('المرفقات الإضافية', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              Expanded(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: widget.attachments!.length,
-                  itemBuilder: (context, index) {
-                    final att = widget.attachments![index] as Map<String, dynamic>;
-                    final name = att['name'] ?? 'ملف مجهول';
-                    final url = att['url'] ?? '';
-                    final ext = att['extension']?.toString().toLowerCase() ?? '';
-                    
-                    IconData iconData = Icons.insert_drive_file;
-                    Color iconColor = Colors.grey;
-                    if (ext == 'pdf') { iconData = Icons.picture_as_pdf; iconColor = Colors.redAccent; }
-                    else if (['jpg', 'jpeg', 'png'].contains(ext)) { iconData = Icons.image; iconColor = Colors.blueAccent; }
-                    else if (['doc', 'docx'].contains(ext)) { iconData = Icons.description; iconColor = Colors.blue; }
-                    else if (['xls', 'xlsx'].contains(ext)) { iconData = Icons.grid_on; iconColor = Colors.green; }
+    _executeWithDialogHidden(() async {
+      await showModalBottomSheet(
+        context: context,
+        backgroundColor: const Color(0xFF112240),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (context) {
+          return Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('المرفقات الإضافية', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: widget.attachments!.length,
+                    itemBuilder: (context, index) {
+                      final att = widget.attachments![index] as Map<String, dynamic>;
+                      final name = att['name'] ?? 'ملف مجهول';
+                      final url = att['url'] ?? '';
+                      final ext = att['extension']?.toString().toLowerCase() ?? '';
+                      
+                      IconData iconData = Icons.insert_drive_file;
+                      Color iconColor = Colors.grey;
+                      if (ext == 'pdf') { iconData = Icons.picture_as_pdf; iconColor = Colors.redAccent; }
+                      else if (['jpg', 'jpeg', 'png'].contains(ext)) { iconData = Icons.image; iconColor = Colors.blueAccent; }
+                      else if (['doc', 'docx'].contains(ext)) { iconData = Icons.description; iconColor = Colors.blue; }
+                      else if (['xls', 'xlsx'].contains(ext)) { iconData = Icons.grid_on; iconColor = Colors.green; }
 
-                    return ListTile(
-                      leading: Icon(iconData, color: iconColor),
-                      title: Text(name, style: const TextStyle(color: Colors.white)),
-                      trailing: const Icon(Icons.download, color: Colors.white54),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _downloadAndOpenAttachment(url, name);
-                      },
-                    );
-                  },
+                      return ListTile(
+                        leading: Icon(iconData, color: iconColor),
+                        title: Text(name, style: const TextStyle(color: Colors.white)),
+                        trailing: const Icon(Icons.download, color: Colors.white54),
+                        onTap: () {
+                          Navigator.pop(context);
+                          _downloadAndOpenAttachment(url, name);
+                        },
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+              ],
+            ),
+          );
+        },
+      );
+    });
   }
 
   void _showCircularReadersDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF112240),
-        title: const Text('سجل قراءة التعميم', style: TextStyle(color: Colors.white)),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 400,
-          child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('communications')
-                .doc(widget.communicationId)
-                .collection('tracking')
-                .where('action', isEqualTo: 'acknowledge_circular')
-                .orderBy('timestamp', descending: true)
-                .snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final docs = snapshot.data?.docs ?? [];
-              if (docs.isEmpty) {
-                return const Center(child: Text('لم يقم أحد بقراءة التعميم بعد', style: TextStyle(color: Colors.white54)));
-              }
-              return ListView.builder(
-                itemCount: docs.length,
-                itemBuilder: (context, index) {
-                  final data = docs[index].data() as Map<String, dynamic>;
-                  final readerName = data['from_name'] ?? 'مستخدم غير معروف';
-                  final timestamp = data['timestamp'];
-                  
-                  String formattedTime = '';
-                  if (timestamp is Timestamp) {
-                      final dt = timestamp.toDate();
-                      formattedTime = "${dt.year}/${dt.month}/${dt.day} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}";
-                  }
-                  
-                  return ListTile(
-                    leading: const Icon(Icons.person, color: Colors.blueAccent),
-                    title: Text(readerName, style: const TextStyle(color: Colors.white)),
-                    subtitle: Text(formattedTime, style: const TextStyle(color: Colors.white54)),
-                  );
-                },
-              );
-            },
+    _executeWithDialogHidden(() async {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF112240),
+          title: const Text('سجل قراءة التعميم', style: TextStyle(color: Colors.white)),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 400,
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('communications')
+                  .doc(widget.communicationId)
+                  .collection('tracking')
+                  .where('action', isEqualTo: 'acknowledge_circular')
+                  .orderBy('timestamp', descending: true)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final docs = snapshot.data?.docs ?? [];
+                if (docs.isEmpty) {
+                  return const Center(child: Text('لم يقم أحد بقراءة التعميم بعد', style: TextStyle(color: Colors.white54)));
+                }
+                return ListView.builder(
+                  itemCount: docs.length,
+                  itemBuilder: (context, index) {
+                    final data = docs[index].data() as Map<String, dynamic>;
+                    final readerName = data['from_name'] ?? 'مستخدم غير معروف';
+                    final timestamp = data['timestamp'];
+                    
+                    String formattedTime = '';
+                    if (timestamp is Timestamp) {
+                        final dt = timestamp.toDate();
+                        formattedTime = "${dt.year}/${dt.month}/${dt.day} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}";
+                    }
+                    
+                    return ListTile(
+                      leading: const Icon(Icons.person, color: Colors.blueAccent),
+                      title: Text(readerName, style: const TextStyle(color: Colors.white)),
+                      subtitle: Text(formattedTime, style: const TextStyle(color: Colors.white54)),
+                    );
+                  },
+                );
+              },
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إغلاق', style: TextStyle(color: Colors.white54)),
+            )
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق', style: TextStyle(color: Colors.white54)),
-          )
-        ],
-      ),
-    );
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     Widget pdfWidget;
 
-    if (widget.localFilePath != null && widget.localFilePath!.isNotEmpty) {
-      pdfWidget = SfPdfViewer.file(
-        File(widget.localFilePath!),
+    if (_isDialogOpen && kIsWeb) {
+      pdfWidget = Container(
+        color: const Color(0xFF0A192F),
+        child: const Center(
+          child: Text(
+            'تم إخفاء المستند مؤقتاً لعرض النافذة المنبثقة بشكل صحيح.',
+            style: TextStyle(color: Colors.white54, fontSize: 16),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    } else if (widget.pdfBytes != null) {
+      pdfWidget = SfPdfViewer.memory(
+        widget.pdfBytes!,
         controller: _pdfController,
         canShowScrollHead: false,
+        pageLayoutMode: PdfPageLayoutMode.single,
+        scrollDirection: PdfScrollDirection.vertical,
+        pageSpacing: 4,
       );
-    } else if (widget.pdfUrl != null && widget.pdfUrl!.isNotEmpty) {
-      pdfWidget = SfPdfViewer.network(
-        widget.pdfUrl!,
-        controller: _pdfController,
-        canShowScrollHead: false,
-      );
+    } else if (kIsWeb) {
+      if (widget.pdfUrl != null && widget.pdfUrl!.isNotEmpty) {
+        pdfWidget = SfPdfViewer.network(
+          widget.pdfUrl!,
+          controller: _pdfController,
+          canShowScrollHead: false,
+          pageLayoutMode: PdfPageLayoutMode.single,
+          scrollDirection: PdfScrollDirection.vertical,
+          pageSpacing: 4,
+        );
+      } else if (widget.docxUrl != null && widget.docxUrl!.isNotEmpty) {
+        pdfWidget = buildDocxViewer(widget.docxUrl!);
+      } else {
+        pdfWidget = const Center(child: Text('لا يمكن عرض الملفات المحلية على متصفح الويب. يرجى استخدام الرابط.'));
+      }
     } else {
-      pdfWidget = const Center(child: Text('لا يوجد مسار أو رابط لعرض الملف.'));
+      if (widget.localFilePath != null && widget.localFilePath!.isNotEmpty) {
+        pdfWidget = SfPdfViewer.file(
+          File(widget.localFilePath!),
+          controller: _pdfController,
+          canShowScrollHead: false,
+          pageLayoutMode: PdfPageLayoutMode.single,
+          scrollDirection: PdfScrollDirection.vertical,
+          pageSpacing: 4,
+        );
+      } else if (widget.pdfUrl != null && widget.pdfUrl!.isNotEmpty) {
+        pdfWidget = SfPdfViewer.network(
+          widget.pdfUrl!,
+          controller: _pdfController,
+          canShowScrollHead: false,
+          pageLayoutMode: PdfPageLayoutMode.single,
+          scrollDirection: PdfScrollDirection.vertical,
+          pageSpacing: 4,
+        );
+      } else {
+        pdfWidget = const Center(child: Text('لا يوجد مسار أو رابط لعرض الملف.'));
+      }
     }
 
     return Scaffold(

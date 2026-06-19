@@ -18,17 +18,19 @@ class MessageDetailWidget extends StatelessWidget {
   final bool isOutgoing;
   final List<Widget>? customActions;
   final VoidCallback? onReply;
+  final bool isDraftRequestView;
 
   const MessageDetailWidget({
     super.key,
     required this.message,
-    required this.emptyIcon,
-    required this.emptyText,
-    required this.accentColor,
+    this.emptyIcon = Icons.inbox,
+    this.emptyText = '',
+    this.accentColor = AppColors.primary,
     this.currentUserTitle,
     this.isOutgoing = false,
     this.customActions,
     this.onReply,
+    this.isDraftRequestView = false,
   });
 
   Widget _buildBadge(String text, Color color) {
@@ -98,7 +100,8 @@ class MessageDetailWidget extends StatelessWidget {
                             child: _buildBadge('وارد خارجي', Colors.orangeAccent),
                           ),
                         _buildBadge(message!.status, AppColors.success),
-                        FutureBuilder<DocumentSnapshot>(
+                        if (!isDraftRequestView)
+                          FutureBuilder<DocumentSnapshot>(
                           future: FirebaseFirestore.instance.collection('users').doc(currentUser?.uid).get(),
                           builder: (context, snapshot) {
                             bool isVisible = false;
@@ -132,7 +135,7 @@ class MessageDetailWidget extends StatelessWidget {
                           },
                         ),
                         // زر الرد يظهر للمراسلات الواردة، أو إذا كان هناك إجراء مخصص (مثل حائط التذكيرات)
-                        if (!effectiveIsOutgoing || onReply != null)
+                        if (!isDraftRequestView && (!effectiveIsOutgoing || onReply != null))
                           IconButton(
                             icon: const Icon(Icons.reply, color: Colors.tealAccent),
                             onPressed: () {
@@ -151,12 +154,14 @@ class MessageDetailWidget extends StatelessWidget {
                             },
                             tooltip: 'رد على المخاطبة',
                           ),
-                        IconButton(
+                        if (!isDraftRequestView)
+                          IconButton(
                           icon: const Icon(Icons.push_pin_outlined, color: Colors.orangeAccent),
                           onPressed: () => _showAddWallReminderDialog(context),
                           tooltip: 'تعليق في حائط التذكيرات',
                         ),
-                        IconButton(
+                        if (!isDraftRequestView)
+                          IconButton(
                           icon: const Icon(Icons.print_outlined, color: Colors.white70),
                           onPressed: () {
                             if (isExternal) {
@@ -240,6 +245,9 @@ class MessageDetailWidget extends StatelessWidget {
             _buildThreadLinkBanner(context),
           // شريط عرض الردود على هذه المراسلة
           _buildRepliesBanner(),
+          // شريط عرض الإفادة (Manager Notes)
+          if (message!.managerNotes != null && message!.managerNotes!.isNotEmpty)
+            _buildManagerNotesBanner(),
           // Details Body
           Expanded(
             child: isExternal
@@ -304,6 +312,52 @@ class MessageDetailWidget extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// شريط يعرض الإفادة (Manager Notes) أو رد الإدارة
+  Widget _buildManagerNotesBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colors.orangeAccent.withValues(alpha: 0.1),
+        border: Border(
+          bottom: BorderSide(color: Colors.orangeAccent.withValues(alpha: 0.2)),
+          top: BorderSide(color: Colors.orangeAccent.withValues(alpha: 0.2)),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.feedback, color: Colors.orangeAccent, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'إفادة / تعليق المدير:',
+                  style: TextStyle(
+                    color: Colors.orangeAccent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  message!.managerNotes!,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -465,23 +519,24 @@ class MessageDetailWidget extends StatelessWidget {
           // Action Buttons
           Row(
             children: [
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: accentColor,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              if (!isDraftRequestView)
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accentColor,
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  ),
+                  onPressed: () {
+                    WordService.openCommunicationPdf(
+                      context,
+                      message!.toJson(),
+                      message!.id ?? '',
+                      message!.subject,
+                    );
+                  },
+                  icon: const Icon(Icons.visibility),
+                  label: const Text('معاينة الوثيقة (PDF)'),
                 ),
-                onPressed: () {
-                  WordService.openCommunicationPdf(
-                    context,
-                    message!.toJson(),
-                    message!.id ?? '',
-                    message!.subject,
-                  );
-                },
-                icon: const Icon(Icons.visibility),
-                label: const Text('معاينة الوثيقة (PDF)'),
-              ),
-              if (!effectiveIsOutgoing || onReply != null) ...[
+              if (!isDraftRequestView && (!effectiveIsOutgoing || onReply != null)) ...[
                 const SizedBox(width: 16),
                 ElevatedButton.icon(
                   onPressed: () {
@@ -511,7 +566,7 @@ class MessageDetailWidget extends StatelessWidget {
 
   /// عرض الوثيقة الخارجية مباشرة (PDF أو صورة) بدون تحويل
   Widget _buildExternalDocumentView() {
-    String? fileUrl = message!.generatedDocxUrl;
+    String? fileUrl = message!.generatedPdfUrl;
     if (fileUrl == null || fileUrl.isEmpty) {
       if (message!.attachments != null && message!.attachments!.isNotEmpty) {
         fileUrl = message!.attachments!.first['url'] as String?;
@@ -577,7 +632,7 @@ class MessageDetailWidget extends StatelessWidget {
 
   /// فتح الوثيقة الخارجية ملء الشاشة
   void _openExternalDocument(BuildContext context) {
-    String? fileUrl = message!.generatedDocxUrl;
+    String? fileUrl = message!.generatedPdfUrl;
     if (fileUrl == null || fileUrl.isEmpty) {
       if (message!.attachments != null && message!.attachments!.isNotEmpty) {
         fileUrl = message!.attachments!.first['url'] as String?;

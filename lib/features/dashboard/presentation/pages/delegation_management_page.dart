@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/services/delegation_service.dart';
 
 class DelegationManagementPage extends StatefulWidget {
-  const DelegationManagementPage({Key? key}) : super(key: key);
+  const DelegationManagementPage({super.key});
 
   @override
   _DelegationManagementPageState createState() => _DelegationManagementPageState();
@@ -35,53 +36,38 @@ class _DelegationManagementPageState extends State<DelegationManagementPage> {
       final userDoc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get();
       if (!userDoc.exists) return;
       
-      final collegeId = userDoc.data()?['college_id'];
-      final deptId = userDoc.data()?['dept_id'];
       
-      final title = userDoc.data()?['administrative_title'];
-      
-      Query query = FirebaseFirestore.instance.collection('users').where('is_active', isEqualTo: true);
-      
-      // If the user belongs to a specific department, fetch users in the same department.
-      // If they belong to a college but no specific department, fetch users in the college.
-      if (deptId != null && deptId.toString().isNotEmpty) {
-        query = query.where('dept_id', isEqualTo: deptId);
-      } else if (collegeId != null && collegeId.toString().isNotEmpty) {
-        query = query.where('college_id', isEqualTo: collegeId);
-      }
-
-      final snapshot = await query.get();
+      final snapshot = await FirebaseFirestore.instance.collection('users').get();
       final allDocs = snapshot.docs.toList();
-
-      // Add direct reports for high-level executives
-      if (title == 'university_president') {
-        final snap2 = await FirebaseFirestore.instance.collection('users').where('administrative_title', whereIn: [
-          'university_vp', 'general_secretary', 'vp_academic_affairs', 'vp_student_affairs', 'vp_postgraduate_studies'
-        ]).get();
-        allDocs.addAll(snap2.docs.where((d) => (d.data() as Map<String, dynamic>)['is_active'] == true));
-      } else if (title?.startsWith('vp_') == true || title == 'general_secretary') {
-        final snap2 = await FirebaseFirestore.instance.collection('users').where('administrative_title', whereIn: [
-          'dean', 'general_director', 'center_director'
-        ]).get();
-        allDocs.addAll(snap2.docs.where((d) => (d.data() as Map<String, dynamic>)['is_active'] == true));
-      }
-
-      // Remove duplicates and self
+      
       final uniqueUsers = <String, Map<String, dynamic>>{};
+      
       for (var d in allDocs) {
-        if (d.id != currentUser.uid) {
-           uniqueUsers[d.id] = {'id': d.id, ...d.data() as Map<String, dynamic>};
+        if (d.id == currentUser.uid) continue;
+        
+        final docData = d.data();
+        // Ignore inactive users or guests
+        if (docData['is_active'] != true || docData['role'] == 'guest') continue;
+        
+        // Allow delegating to ANY active user in the system. 
+        // This solves the issue where users couldn't find their intended delegatees.
+        bool matches = true; 
+        
+        if (matches) {
+          uniqueUsers[d.id] = {'id': d.id, ...docData};
         }
       }
 
-      final users = uniqueUsers.values.toList();
-
       setState(() {
-        _availableUsers = users;
+        _availableUsers = uniqueUsers.values.toList();
         _isLoadingUsers = false;
       });
     } catch (e) {
-      setState(() => _isLoadingUsers = false);
+      debugPrint('Error fetching colleagues: $e');
+      if (mounted) {
+        setState(() => _isLoadingUsers = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ في جلب الموظفين: $e')));
+      }
     }
   }
 
@@ -98,9 +84,11 @@ class _DelegationManagementPageState extends State<DelegationManagementPage> {
         endDate: _endDate,
         notes: _notesController.text,
       );
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تفويض الصلاحيات بنجاح')));
       Navigator.pop(context);
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: ${e.toString()}')));
     } finally {
       if (mounted) setState(() => _isLoading = false);

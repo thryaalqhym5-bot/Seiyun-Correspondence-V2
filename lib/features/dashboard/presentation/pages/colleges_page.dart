@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
-import 'dart:io';
+import 'package:universal_io/io.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -74,31 +74,39 @@ class _CollegesPageState extends State<CollegesPage> {
     }
   }
 
-  Future<void> _uploadSeal(String docId) async {
+  Future<void> _uploadImage(String docId, String fieldName, String title) async {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.image,
         allowMultiple: false,
+        withData: true,
       );
 
-      if (result != null && result.files.single.path != null) {
+      if (result != null && (result.files.single.path != null || result.files.single.bytes != null)) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('جاري رفع الختم...')),
+          SnackBar(content: Text('جاري رفع $title...')),
         );
 
-        final File file = File(result.files.single.path!);
-        final storageRef = FirebaseStorage.instance.ref().child('colleges_seals/$docId.png');
-        await storageRef.putFile(file);
+        final extension = result.files.single.extension ?? 'png';
+        final storageRef = FirebaseStorage.instance.ref().child('colleges_identity/${docId}_$fieldName.$extension');
+        
+        if (result.files.single.bytes != null) {
+          await storageRef.putData(result.files.single.bytes!);
+        } else {
+          final File file = File(result.files.single.path!);
+          await storageRef.putFile(file);
+        }
+        
         final downloadUrl = await storageRef.getDownloadURL();
 
         await FirebaseFirestore.instance.collection('colleges').doc(docId).update({
-          'seal_url': downloadUrl,
+          fieldName: downloadUrl,
         });
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تم رفع الختم بنجاح', style: TextStyle(color: Colors.white)), backgroundColor: AppColors.success),
+            SnackBar(content: Text('تم رفع $title بنجاح', style: const TextStyle(color: Colors.white)), backgroundColor: AppColors.success),
           );
         }
       }
@@ -110,6 +118,7 @@ class _CollegesPageState extends State<CollegesPage> {
       }
     }
   }
+
 
   void _showAddDialog() {
     showDialog(
@@ -246,7 +255,6 @@ class _CollegesPageState extends State<CollegesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 32.0),
@@ -361,14 +369,13 @@ class _CollegesPageState extends State<CollegesPage> {
                                       DataColumn(label: Text('اسم الكلية / الجهة', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold))),
                                       DataColumn(label: Text('المعرف (ID)', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold))),
                                       DataColumn(label: Text('رمز الأرشيف', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold))),
-                                      DataColumn(label: Text('الختم الرسمي', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold))),
+                                      DataColumn(label: Text('الهوية البصرية', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold))),
                                       DataColumn(label: Text('الإجراءات', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold))),
                                     ],
                                     rows: docs.map((doc) {
                                       final data = doc.data() as Map<String, dynamic>;
                                       final name = data['name'] ?? 'بدون اسم';
                                       final entityCode = data['entity_code'] ?? 'غير محدد';
-                                      final sealUrl = data['seal_url'] as String?;
                                       
                                       return DataRow(
                                         cells: [
@@ -414,16 +421,12 @@ class _CollegesPageState extends State<CollegesPage> {
                                           DataCell(
                                             Row(
                                               children: [
-                                                if (sealUrl != null && sealUrl.isNotEmpty)
-                                                  const Icon(Icons.verified, color: AppColors.success, size: 20)
-                                                else
-                                                  const Icon(Icons.cancel, color: Colors.white38, size: 20),
-                                                const SizedBox(width: 8),
-                                                TextButton.icon(
-                                                  onPressed: () => _uploadSeal(doc.id),
-                                                  icon: const Icon(Icons.upload_file, size: 16),
-                                                  label: const Text('رفع الختم', style: TextStyle(fontSize: 12)),
-                                                  style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+                                                Tooltip(
+                                                  message: 'رفع الختم الرسمي',
+                                                  child: IconButton(
+                                                    icon: Icon(Icons.verified, color: data['seal_url'] != null ? AppColors.success : Colors.white38),
+                                                    onPressed: () => _uploadImage(doc.id, 'seal_url', 'الختم الرسمي'),
+                                                  ),
                                                 ),
                                               ],
                                             ),

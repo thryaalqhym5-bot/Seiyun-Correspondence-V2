@@ -70,7 +70,25 @@ class NotificationService {
       }
       await batch.commit();
     } catch (e) {
-      print('Error marking all notifications as read: $e');
+      // print('Error marking all notifications as read: $e');
+    }
+  }
+
+  Future<void> dismissNotificationsForDocument(String documentId) async {
+    try {
+      final snapshot = await _firestore
+          .collection('notifications')
+          .where('related_doc_id', isEqualTo: documentId)
+          .where('is_read', isEqualTo: false)
+          .get();
+
+      final batch = _firestore.batch();
+      for (var doc in snapshot.docs) {
+        batch.update(doc.reference, {'is_read': true});
+      }
+      await batch.commit();
+    } catch (e) {
+      // print('Error dismissing notifications for doc: $e');
     }
   }
 }

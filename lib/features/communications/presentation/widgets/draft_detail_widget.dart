@@ -260,25 +260,26 @@ class DraftDetailWidget extends StatelessWidget {
                     spacing: 16,
                     runSpacing: 16,
                     children: [
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFD4AF37), // Gold Accent
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 16,
+                      if ((message!.generatedPdfUrl != null && message!.generatedPdfUrl!.isNotEmpty) || (message!.attachments != null && message!.attachments!.isNotEmpty))
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFD4AF37), // Gold Accent
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 16,
+                            ),
                           ),
+                          onPressed: () {
+                            WordService.openCommunicationPdf(
+                              context,
+                              message!.toJson(),
+                              message!.id ?? '',
+                              message!.subject,
+                            );
+                          },
+                          icon: const Icon(Icons.visibility),
+                          label: const Text('معاينة الوثيقة (PDF)', style: TextStyle(color: Colors.black)),
                         ),
-                        onPressed: () {
-                          WordService.openCommunicationPdf(
-                            context,
-                            message!.toJson(),
-                            message!.id ?? '',
-                            message!.subject,
-                          );
-                        },
-                        icon: const Icon(Icons.visibility),
-                        label: const Text('معاينة الوثيقة (PDF)', style: TextStyle(color: Colors.black)),
-                      ),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.blueAccent,

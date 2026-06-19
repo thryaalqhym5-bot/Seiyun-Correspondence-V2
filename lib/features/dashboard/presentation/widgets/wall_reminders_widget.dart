@@ -210,15 +210,31 @@ class _ReminderCardState extends State<_ReminderCard> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.check_circle_outline, color: Colors.greenAccent, size: 20),
-                    tooltip: 'تحديد كمنجز وحذف',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () {
-                      widget.communicationService.deleteWallReminder(widget.reminderId);
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنجاز الملاحظة وإزالتها')));
-                    },
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.check_circle_outline, color: Colors.greenAccent, size: 20),
+                        tooltip: 'تحديد كمنجز',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () {
+                          widget.communicationService.deleteWallReminder(widget.reminderId);
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنجاز الملاحظة وإزالتها')));
+                        },
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        icon: const Icon(Icons.close, color: Colors.redAccent, size: 20),
+                        tooltip: 'إزالة بدون إجراء',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () {
+                          widget.communicationService.deleteWallReminder(widget.reminderId);
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إزالة التذكير')));
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),

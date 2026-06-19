@@ -1,0 +1,5 @@
+- [x] Fix user creation permissions (Admin can now create users).
+- [x] Fix composite index crash in guest requests page (removed `orderBy` and relying on client-side sorting).
+- [x] Investigate and resolve the "Ghost User" error (`email-already-in-use`).
+- [x] Investigate and fix the Vice Dean/President misrouting issue in `RoutingService`.
+- [x] Fix the Delegation page "no one appears" bug.
